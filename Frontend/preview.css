@@ -88,14 +88,18 @@ body {
   overflow: hidden;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 38px;
   padding: 9px 16px;
   border: 1px solid var(--stroke);
   border-radius: 10px;
   background: rgba(255, 255, 255, .85);
   color: var(--text);
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.01em;
   cursor: pointer;
   text-decoration: none;
@@ -131,7 +135,7 @@ body {
 .btn.ghost {
   background: rgba(255, 255, 255, .85);
   border-color: rgba(0, 0, 0, .14);
-  color: #334155;
+  color: #1e293b;
 }
 .btn.ghost::after { background: rgba(91, 77, 232, .08); }
 .btn.ghost:hover:not(:disabled) {
@@ -142,6 +146,29 @@ body {
 }
 .btn.ghost:active:not(:disabled) {
   transform: translateY(0) scale(.98);
+}
+
+/* Danger - Unpublish. Rose fill so it sits naturally in the colorful
+   topbar row while still reading as a destructive action. */
+.btn.danger {
+  background: linear-gradient(135deg, rgba(244,63,94,.92), rgba(225,29,72,.88));
+  border-color: rgba(225, 29, 72, .45);
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,.2);
+  box-shadow:
+    0 1px 3px rgba(225,29,72,.3),
+    inset 0 1px 0 rgba(255,255,255,.12);
+}
+.btn.danger:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.01);
+  background: linear-gradient(135deg, rgba(225,29,72,.96), rgba(190,18,60,.92));
+  box-shadow:
+    0 6px 22px rgba(225,29,72,.45),
+    0 2px 8px  rgba(225,29,72,.2);
+}
+.btn.danger:active:not(:disabled) {
+  transform: translateY(0) scale(.98);
+  box-shadow: 0 2px 8px rgba(225,29,72,.3);
 }
 
 /* Primary - Download ZIP */
