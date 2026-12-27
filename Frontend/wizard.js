@@ -352,28 +352,71 @@ function editBtn(attr, idx) {
   return `<button type="button" class="edit-btn" data-edit="${attr}" data-idx="${idx}" aria-label="Edit">✎</button>`;
 }
 
+const SKILL_CATEGORIES = ['Frontend','Backend','Design','DevOps','Mobile','Other'];
 function renderSkills() {
   const el = document.getElementById('skillsList');
   if (!el) return;
   if (!model.skills.length) { el.innerHTML = ''; return; }
 
-  el.innerHTML = model.skills.map((s, i) => `
+  el.innerHTML = model.skills.map((s, i) => {
+    const lvl = clampLevel(s.level);
+    const cats = SKILL_CATEGORIES.includes(s.category) ? SKILL_CATEGORIES : [s.category, ...SKILL_CATEGORIES];
+    return `
     <div class="skill-card" data-reorder="skills" data-idx="${i}">
       <div class="skill-head">
         ${reorderControls('skills', i, model.skills.length, s.name)}
-        <span class="skill-name">${esc(s.name)}</span>
-        <span class="skill-level">${clampLevel(s.level)}%</span>
+        <input type="text" class="skill-name-input" data-skill-field="name" data-idx="${i}"
+          value="${esc(s.name)}" aria-label="Skill name" placeholder="Skill name"/>
+        <span class="skill-level" data-skill-level-label="${i}">${lvl}%</span>
         ${rmBtn('skill', i)}
       </div>
       <div class="skill-bar">
-        <div class="skill-progress" style="width:${clampLevel(s.level)}%"></div>
+        <div class="skill-progress" data-skill-bar="${i}" style="width:${lvl}%"></div>
       </div>
-      <div class="skill-footer">
-        <span class="skill-category">${esc(s.category)}</span>
+      <div class="skill-edit-row">
+        <input type="range" min="0" max="100" step="1" value="${lvl}"
+          data-skill-field="levelRange" data-idx="${i}" aria-label="Skill level slider"/>
+        <label class="skill-level-num"><input type="number" min="0" max="100" value="${lvl}"
+          data-skill-field="levelNum" data-idx="${i}" aria-label="Skill level percent"/>%</label>
+        <select data-skill-field="category" data-idx="${i}" aria-label="Skill category">
+          ${cats.map(c => `<option value="${esc(c)}" ${c === s.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
+
+/* Inline skill editing: name / level (slider+number synced) / category.
+   Updates model + autosave without re-rendering (keeps focus while typing). */
+document.addEventListener('input', e => {
+  const input = e.target.closest('[data-skill-field]');
+  if (!input) return;
+  const i = Number(input.dataset.idx);
+  const skill = model.skills[i];
+  if (!skill) return;
+  const field = input.dataset.skillField;
+  if (field === 'name') skill.name = input.value;
+  if (field === 'category') skill.category = input.value;
+  if (field === 'levelRange' || field === 'levelNum') {
+    skill.level = clampLevel(input.value);
+    const card = input.closest('.skill-card');
+    if (card) {
+      card.querySelector('[data-skill-field="levelRange"]').value = skill.level;
+      card.querySelector('[data-skill-field="levelNum"]').value = skill.level;
+      const bar = card.querySelector(`[data-skill-bar="${i}"]`);
+      if (bar) bar.style.width = skill.level + '%';
+      const label = card.querySelector(`[data-skill-level-label="${i}"]`);
+      if (label) label.textContent = skill.level + '%';
+    }
+  }
+  setPortfolio(model);
+});
+document.addEventListener('change', e => {
+  const input = e.target.closest('[data-skill-field="category"]');
+  if (!input) return;
+  const skill = model.skills[Number(input.dataset.idx)];
+  if (skill) { skill.category = input.value; setPortfolio(model); }
+});
 
 function renderProjects() {
   const el = document.getElementById('projectsList');
@@ -419,7 +462,7 @@ function renderExperience() {
           <h4>${esc(e.jobTitle)}</h4>
           <div class="experience-company">${esc(e.company)}</div>
         </div>
-        ${rmBtn('exp', i)}
+        <span class="card-actions">${editBtn('exp', i)}${rmBtn('exp', i)}</span>
       </div>
       <p class="experience-desc">${esc(e.description || '')}</p>
     </div>
@@ -438,7 +481,7 @@ function renderEducation() {
           <h4>${esc(e.degree)}</h4>
           <div class="experience-company">${esc(e.institute)}</div>
         </div>
-        ${rmBtn('edu', i)}
+        <span class="card-actions">${editBtn('edu', i)}${rmBtn('edu', i)}</span>
       </div>
       <p class="experience-desc">${esc(e.field || '')}</p>
     </div>
@@ -546,25 +589,35 @@ document.getElementById('cancelProjectEditBtn')?.addEventListener('click', () =>
   resetProjectForm();
 });
 
+let editingExpIndex = null;
 document.getElementById('addExperienceBtn')?.addEventListener('click', () => {
   const jobTitle    = document.getElementById('jobTitle')?.value?.trim();
   const company     = document.getElementById('companyName')?.value?.trim();
   const description = document.getElementById('jobDesc')?.value?.trim();
   if (!jobTitle || !company) { toast('Job title and company are required'); return; }
 
-  model.experience.push({ jobTitle, company, description });
+  if (editingExpIndex !== null && model.experience[editingExpIndex]) {
+    model.experience[editingExpIndex] = { ...model.experience[editingExpIndex], jobTitle, company, description };
+    editingExpIndex = null;
+    const b = document.getElementById('addExperienceBtn'); if (b) b.textContent = '+ Add experience';
+  } else model.experience.push({ jobTitle, company, description });
   setPortfolio(model);
   ['jobTitle','companyName','jobDesc'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   renderExperience();
 });
 
+let editingEduIndex = null;
 document.getElementById('addEducationBtn')?.addEventListener('click', () => {
   const degree    = document.getElementById('degree')?.value?.trim();
   const institute = document.getElementById('institute')?.value?.trim();
   const field     = document.getElementById('field')?.value?.trim();
   if (!degree || !institute) { toast('Degree and institute are required'); return; }
 
-  model.education.push({ degree, institute, field });
+  if (editingEduIndex !== null && model.education[editingEduIndex]) {
+    model.education[editingEduIndex] = { ...model.education[editingEduIndex], degree, institute, field };
+    editingEduIndex = null;
+    const b = document.getElementById('addEducationBtn'); if (b) b.textContent = '+ Add education';
+  } else model.education.push({ degree, institute, field });
   setPortfolio(model);
   ['degree','institute','field'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   renderEducation();
@@ -628,6 +681,22 @@ document.addEventListener('click', e => {
     if (cancelBtn) cancelBtn.hidden = false;
 
     document.getElementById('projectTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  if (edit === 'exp' && model.experience[i]) {
+    const e2 = model.experience[i]; editingExpIndex = i;
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+    set('jobTitle', e2.jobTitle); set('companyName', e2.company); set('jobDesc', e2.description);
+    const b = document.getElementById('addExperienceBtn'); if (b) b.textContent = 'Update experience';
+    document.getElementById('jobTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  if (edit === 'edu' && model.education[i]) {
+    const e2 = model.education[i]; editingEduIndex = i;
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+    set('degree', e2.degree); set('institute', e2.institute); set('field', e2.field);
+    const b = document.getElementById('addEducationBtn'); if (b) b.textContent = 'Update education';
+    document.getElementById('degree')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 });
 
@@ -1875,3 +1944,14 @@ setupAiImprove({
 phase3Ready = true;
 syncCustomizationUI();
 refreshAutosaveStatus();
+
+
+/* Wizard top links: Dashboard when logged in, Login when guest.
+   Draft autosaves locally/cloud, so leaving loses nothing. */
+(function () {
+  const loggedIn = !!(window.FolioAPI && window.FolioAPI.isLoggedIn());
+  const dash = document.getElementById('wizardDashboardLink');
+  const login = document.getElementById('wizardLoginLink');
+  if (dash) dash.hidden = !loggedIn;
+  if (login) login.hidden = loggedIn;
+})();

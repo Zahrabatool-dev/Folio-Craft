@@ -984,3 +984,9 @@ document.getElementById('unpublishBtn')?.addEventListener('click', async functio
 });
 
 })();
+
+/* Show Dashboard link only when logged in */
+(function () {
+  const el = document.getElementById('previewDashboardLink');
+  if (el && window.FolioAPI && window.FolioAPI.isLoggedIn()) el.hidden = false;
+})();
