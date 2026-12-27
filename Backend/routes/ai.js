@@ -8,7 +8,10 @@
 //   Errors: 400 invalid input, 501 AI not configured
 //           ({ code:'AI_NOT_CONFIGURED' } when none of GEMINI_API_KEY,
 //           GROQ_API_KEY or OPENROUTER_API_KEY is set),
-//           502 upstream failure.
+//           429 upstream rate limit ({ code:'AI_RATE_LIMITED' }),
+//           502 bad key/model ({ code:'AI_CONFIG_ERROR' }) or provider
+//           outage ({ code:'AI_UPSTREAM_ERROR' }). Provider details are
+//           logged server-side only, never returned to the client.
 
 const express = require('express');
 const router  = express.Router();
@@ -26,6 +29,11 @@ router.post('/improve', async (req, res) => {
     res.json({ success: true, kind, text });
   } catch (error) {
     if (error.status) {
+      if (error.code && error.code !== 'AI_NOT_CONFIGURED') {
+        logger.error('AI improve failed provider=' + (error.provider || 'none')
+          + ' status=' + (error.upstreamStatus || error.status)
+          + ' code=' + error.code);
+      }
       return res.status(error.status).json({ error: error.message, code: error.code });
     }
     logger.error('AI improve failed', error.message);

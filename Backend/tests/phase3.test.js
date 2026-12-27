@@ -16,7 +16,7 @@ const {
 const {
   validateImproveInput, buildPrompt, parseGeminiResponse,
   parseChatResponse, resolveModel, resolveProviderModel,
-  configuredProviders, improveText,
+  configuredProviders, extractProviderError, upstreamClientError, improveText,
 } = require('../utils/aiImprove');
 const {
   DEFAULT_CUSTOMIZATION, normalizeAccentColor, validateCustomization,
@@ -319,7 +319,7 @@ test('improveText calls Gemini with header key and maps failures to 502', async 
   );
   assert.deepEqual(out, { kind: 'bio', text: 'I build polished web apps.' });
   assert.equal(seen.url, 'https://generativelanguage.googleapis.com/v1beta/models/'
-    + 'gemini-2.0-flash:generateContent');
+    + 'gemini-3.5-flash-lite:generateContent');
   assert.equal(seen.opts.headers['x-goog-api-key'], 'test-key');
   assert.ok(!seen.url.includes('test-key'));
 
@@ -334,7 +334,7 @@ test('improveText calls Gemini with header key and maps failures to 502', async 
   await assert.rejects(fail(async () => ({ ok: true, status: 200, json: async () => ({}) })),
     (e) => e.status === 502 && e.code === 'AI_EMPTY_RESPONSE');
   assert.equal(resolveModel({ GEMINI_MODEL: 'gemini-2.5-flash' }), 'gemini-2.5-flash');
-  assert.equal(resolveModel({ GEMINI_MODEL: '../evil' }), 'gemini-2.0-flash');
+  assert.equal(resolveModel({ GEMINI_MODEL: '../evil' }), 'gemini-3.5-flash-lite');
 });
 
 
@@ -434,6 +434,56 @@ test('improveText falls back on 429/5xx but not on a bad-key 401', async () => {
     },
   }), (e) => e.status === 502 && e.upstreamStatus === 401);
   assert.equal(calls, 1);
+});
+
+test('AI failures are classified and logged without the key', async () => {
+  const input = { kind: 'bio', text: 'i build web apps ok', title: '', length: 'medium' };
+  const logs = [];
+  const logImpl = (msg) => logs.push(msg);
+
+  // Retired model / bad key: 404 from Gemini becomes a config error, and
+  // the server log carries provider, status and provider message.
+  await assert.rejects(improveText(input, {
+    env: { GEMINI_API_KEY: 'secret-test-key' },
+    logImpl,
+    fetchImpl: async () => ({
+      ok: false, status: 404,
+      json: async () => ({ error: { message: 'models/gemini-2.0-flash is not found' } }),
+    }),
+  }), (e) => e.status === 502 && e.code === 'AI_CONFIG_ERROR'
+    && e.upstreamStatus === 404 && /not set up correctly/.test(e.message));
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /provider=gemini/);
+  assert.match(logs[0], /model=gemini-3\.5-flash-lite/);
+  assert.match(logs[0], /status=404/);
+  assert.match(logs[0], /is not found/);
+  assert.ok(!logs[0].includes('secret-test-key'));
+
+  // Rate limit with no fallback key left: 429 with its own code/message.
+  await assert.rejects(improveText(input, {
+    env: { GROQ_API_KEY: 'groq-test-key' },
+    logImpl,
+    fetchImpl: async () => ({
+      ok: false, status: 429,
+      json: async () => ({ error: { message: 'Rate limit reached' } }),
+    }),
+  }), (e) => e.status === 429 && e.code === 'AI_RATE_LIMITED'
+    && /rate limit/.test(e.message));
+
+  // Provider outage: 5xx stays a generic unavailable message.
+  await assert.rejects(improveText(input, {
+    env: { OPENROUTER_API_KEY: 'or-test-key' },
+    logImpl,
+    fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+  }), (e) => e.status === 502 && e.code === 'AI_UPSTREAM_ERROR'
+    && /unavailable/.test(e.message));
+
+  assert.equal(extractProviderError(
+    { error: { message: 'bad key secret-test-key here' } }, 'secret-test-key'),
+  'bad key [redacted] here');
+  assert.equal(upstreamClientError(401).code, 'AI_CONFIG_ERROR');
+  assert.equal(upstreamClientError(429).status, 429);
+  assert.equal(upstreamClientError(500).code, 'AI_UPSTREAM_ERROR');
 });
 
 // ── Customization ────────────────────────────────────────────────────────

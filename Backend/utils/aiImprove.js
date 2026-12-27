@@ -8,12 +8,16 @@
 // with a configured key are tried; a retryable upstream failure (network,
 // timeout, empty reply, HTTP 429 or 5xx) falls through to the next key.
 
+const logger = require('../config/logger');
+
 const KINDS = ['bio', 'project'];
 const LENGTHS = ['short', 'medium'];
 const MIN_TEXT = 10;
 const MAX_TEXT = 3000;
 const MAX_TITLE = 150;
-const DEFAULT_MODEL = 'gemini-2.0-flash';
+// gemini-2.0-flash was retired; 3.5 Flash-Lite has a generous free
+// quota and is plenty for short bio/project rewrites.
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_OPENROUTER_MODEL = 'openai/gpt-oss-120b:free';
 const PROVIDER_ORDER = ['gemini', 'groq', 'openrouter'];
@@ -95,6 +99,34 @@ function aiError(status, code, message) {
   err.status = status;
   err.code = code;
   return err;
+}
+
+// Pull a short provider error message out of an upstream JSON body for
+// server logs only. Never includes the API key (keys travel in headers,
+// and we strip the key value defensively if it ever appears).
+function extractProviderError(data, apiKey) {
+  const raw = (data && data.error && typeof data.error.message === 'string' && data.error.message)
+    || (data && typeof data.message === 'string' && data.message)
+    || '';
+  let message = raw.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (apiKey) message = message.split(apiKey).join('[redacted]');
+  return message.slice(0, 300);
+}
+
+// Map an upstream HTTP status to a client-safe error. The client learns
+// whether this is a setup problem (bad key/model), a rate limit, or a
+// provider outage, without seeing upstream internals.
+function upstreamClientError(status) {
+  if (status === 429) {
+    return aiError(429, 'AI_RATE_LIMITED',
+      'AI is busy right now (rate limit). Please wait a minute and try again.');
+  }
+  if (status >= 400 && status < 500) {
+    return aiError(502, 'AI_CONFIG_ERROR',
+      'AI is not set up correctly. The site owner needs to check the AI key and model settings.');
+  }
+  return aiError(502, 'AI_UPSTREAM_ERROR',
+    'AI service is unavailable right now. Please try again in a few minutes.');
 }
 
 function resolveModel(env = process.env) {
@@ -215,43 +247,59 @@ function providerRequest(provider, apiKey, model, input) {
   };
 }
 
-async function callProvider({ provider, apiKey, model }, input, fetchImpl, timeoutMs) {
+async function callProvider({ provider, apiKey, model }, input, fetchImpl, timeoutMs, logImpl) {
   const request = providerRequest(provider, apiKey, model, input);
+  const logFailure = (status, message) => {
+    if (typeof logImpl === 'function') {
+      logImpl(`AI provider failed provider=${provider} model=${model} `
+        + `status=${status} message="${message || 'no provider message'}"`);
+    }
+  };
   let res;
   try {
     res = await fetchImpl(request.url, {
       ...request.options,
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (fetchError) {
+    logFailure('network', extractProviderError(
+      { message: fetchError && fetchError.message }, apiKey));
     const err = aiError(502, 'AI_UPSTREAM_ERROR',
-      'AI service could not be reached. Please try again.');
+      'AI service could not be reached. Please try again in a few minutes.');
     err.retryable = true;
+    err.provider = provider;
     throw err;
   }
   if (!res.ok) {
-    // Never forward the upstream body (it may echo request details).
-    const err = aiError(502, 'AI_UPSTREAM_ERROR',
-      'AI service request failed. Please try again.');
+    // Read the provider message for the server log only. The client gets
+    // a classified, generic message (see upstreamClientError).
+    const data = await res.json().catch(() => null);
+    logFailure(res.status, extractProviderError(data, apiKey));
+    const err = upstreamClientError(res.status);
     err.retryable = res.status === 429 || res.status >= 500;
     err.upstreamStatus = res.status;
+    err.provider = provider;
     throw err;
   }
   const data = await res.json().catch(() => null);
   const text = request.parse(data);
   if (!text) {
+    logFailure(res.status, 'empty or blocked reply');
     const err = aiError(502, 'AI_EMPTY_RESPONSE',
       'AI service returned no text. Please try again.');
     err.retryable = true;
+    err.provider = provider;
     throw err;
   }
   return text;
 }
 
 // Throws errors carrying .status/.code for the route: 501 when no API key
-// is configured, 502 on any upstream failure/timeout/empty reply.
+// is configured, 429 on an upstream rate limit, 502 otherwise (config
+// errors and provider outages carry distinct codes).
 async function improveText(input, {
   env = process.env, fetchImpl = fetch, timeoutMs = 20000,
+  logImpl = (msg) => logger.error(msg),
 } = {}) {
   const providers = configuredProviders(env);
   if (!providers.length) {
@@ -261,7 +309,7 @@ async function improveText(input, {
   let lastError;
   for (const provider of providers) {
     try {
-      const text = await callProvider(provider, input, fetchImpl, timeoutMs);
+      const text = await callProvider(provider, input, fetchImpl, timeoutMs, logImpl);
       return { kind: input.kind, text };
     } catch (error) {
       lastError = error;
@@ -291,5 +339,7 @@ module.exports = {
   resolveModel,
   resolveProviderModel,
   configuredProviders,
+  extractProviderError,
+  upstreamClientError,
   improveText,
 };
