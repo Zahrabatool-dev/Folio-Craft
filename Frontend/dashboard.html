@@ -137,6 +137,19 @@
       </div>
     </header>
 
+    <!-- Email verification banner (shown only when unverified) -->
+    <div class="verify-banner" id="verifyBanner" style="display:none" role="alert">
+      <div class="verify-banner-text">
+        <strong>Verify your email to publish.</strong>
+        <span>We sent a verification link to your email address. Publishing is
+          disabled until your account is verified.</span>
+        <span class="verify-banner-status" id="verifyBannerStatus"></span>
+      </div>
+      <button class="btn-primary verify-resend-btn" id="resendVerifyBtn" type="button">
+        Resend verification email
+      </button>
+    </div>
+
     <!-- Stats -->
     <section class="stats-grid">
 
@@ -231,6 +244,41 @@
         </div>
       </div>
     </section>
+    <!-- Username / public link settings -->
+    <section class="section" id="settingsSection">
+      <div class="section-header">
+        <div class="section-header-left">
+          <h2 class="section-title">Public Link</h2>
+          <span class="section-count">Username</span>
+        </div>
+      </div>
+      <div class="settings-card">
+        <p class="settings-desc">Claim a username so your published portfolio
+          lives at a short, memorable link.</p>
+        <div class="username-current" id="usernameCurrentWrap" style="display:none">
+          <span class="username-current-label">Your link:</span>
+          <a class="username-current-link" id="usernameCurrentLink" href="#" target="_blank" rel="noopener"></a>
+          <button class="btn-action" id="copyUsernameLinkBtn" type="button">Copy link</button>
+          <span class="username-copy-status" id="usernameCopyStatus"></span>
+        </div>
+        <p class="settings-desc" id="usernamePlaceholder">
+          No username yet — your link will look like
+          <span class="username-example" id="usernameExample"></span>
+        </p>
+        <div class="username-form">
+          <label class="username-label" for="usernameInput">Username</label>
+          <div class="username-row">
+            <span class="username-prefix" id="usernamePrefix"></span>
+            <input class="username-input" id="usernameInput" type="text"
+                   autocomplete="off" autocapitalize="none" spellcheck="false"
+                   placeholder="your-name" maxlength="40"/>
+            <button class="btn-primary" id="saveUsernameBtn" type="button" disabled>Save</button>
+          </div>
+          <p class="username-status" id="usernameStatus" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
     <!-- Messages / Inbox Section -->
     <section class="section" id="messagesSection">
       <div class="section-header">
@@ -354,6 +402,21 @@
 </section>
 
   </main>
+
+  <!-- Version history modal -->
+  <div class="versions-overlay" id="versionsOverlay" style="display:none">
+    <div class="versions-modal" role="dialog" aria-modal="true" aria-labelledby="versionsTitle">
+      <div class="versions-head">
+        <div>
+          <h3 class="versions-title" id="versionsTitle">Version history</h3>
+          <p class="versions-sub" id="versionsSub"></p>
+        </div>
+        <button class="versions-close" id="versionsCloseBtn" type="button" aria-label="Close version history">✕</button>
+      </div>
+      <p class="versions-status" id="versionsStatus" aria-live="polite"></p>
+      <div class="versions-list" id="versionsList"></div>
+    </div>
+  </div>
 
   <!-- Sidebar overlay for mobile -->
   <div class="sidebar-overlay" id="sidebarOverlay"></div>

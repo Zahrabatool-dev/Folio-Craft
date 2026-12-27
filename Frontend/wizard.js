@@ -3,20 +3,13 @@
 // ── Existing Portfolio Load (Edit mode) ──
 (async function() {
   const currentId  = localStorage.getItem('currentPortfolioId');
-  const fcToken    = localStorage.getItem('fc_token');
 
-  if (!currentId || !fcToken) return;
+  if (!currentId || !window.FolioAPI || !window.FolioAPI.isLoggedIn()) return;
 
   try {
-    const res = await fetch(
-      `${(window.FolioAPI && window.FolioAPI.API_URL) || 'https://folio-craft-two.vercel.app/api'}/portfolio/${currentId}`,
-      { headers: { Authorization: `Bearer ${fcToken}` } }
-    );
-    if (res.status === 401) {
-      ['fc_token', 'fc_user'].forEach((k) => localStorage.removeItem(k));
-      return;
-    }
-    const data = await res.json();
+    // Cookie auth via FolioAPI: refreshes once on 401, then login redirect.
+    const data = await window.FolioAPI.apiFetch(
+      '/portfolio/' + encodeURIComponent(currentId));
 
     if (data.portfolio) {
       localStorage.setItem('portfolioData', JSON.stringify(data.portfolio));
@@ -188,6 +181,29 @@ function fileToBase64(file) {
     r.onerror = () => res('');
     r.readAsDataURL(file);
   });
+}
+
+/* Image storage: logged-in users upload to Cloudinary via the backend and
+   store the returned URL in the same profile_base64 / image_base64 fields
+   (templates use them directly as <img src>). Any failure — including 501
+   CLOUDINARY_NOT_CONFIGURED — and guests fall back to the base64 data URL.
+   Size/type validation (checkImageFile) happens before this is called. */
+async function uploadImageOrBase64(dataUrl, kind) {
+  if (!dataUrl || !window.FolioAPI || !window.FolioAPI.isLoggedIn()) {
+    return dataUrl || '';
+  }
+  try {
+    const data = await window.FolioAPI.uploadImage(dataUrl, kind);
+    return (data && data.url) || dataUrl;
+  } catch (e) {
+    // err.code === 'CLOUDINARY_NOT_CONFIGURED' (501) or any other failure:
+    // keep the image as base64 exactly like before Phase 2.
+    return dataUrl;
+  }
+}
+
+async function fileToStoredImage(file, kind) {
+  return uploadImageOrBase64(await fileToBase64(file), kind);
 }
 
 /* toast */
@@ -443,8 +459,11 @@ document.getElementById('addProjectBtn')?.addEventListener('click', async () => 
   const github       = document.getElementById('projectGithub')?.value?.trim();
   const live         = document.getElementById('projectLive')?.value?.trim();
   const imgFile      = projectImageInput?.files?.[0] || null;
-  // if a new file was picked use it, else keep whatever is staged (existing image on edit, or '' if removed)
-  const image_base64 = imgFile ? await fileToBase64(imgFile) : pendingProjectImage;
+  if (imgFile && !checkImageFile(imgFile)) return;
+  // if a new file was picked upload/store it, else keep whatever is staged (existing image on edit, or '' if removed)
+  const image_base64 = imgFile
+    ? await fileToStoredImage(imgFile, 'project')
+    : pendingProjectImage;
   const tech          = techRaw ? techRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
 
   if ((github && !safeUrl(github)) || (live && !safeUrl(live))) {
@@ -634,9 +653,28 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
   const profileRaw     = document.getElementById('profileFile') || form.querySelector('input[name="profile"]');
   const profileFileObj = profileRaw?.files?.[0] || null;
   if (profileFileObj) {
-    model.profile_base64 = await fileToBase64(profileFileObj);
+    if (!checkImageFile(profileFileObj)) { showStep(0); return; }
+    model.profile_base64 = await fileToStoredImage(profileFileObj, 'profile');
   } else {
     model.profile_base64 = model.profile_base64 || '';
+  }
+
+  // Migrate any remaining base64 images (e.g. added as a guest, or before
+  // Cloudinary was configured) to hosted URLs when logged in. Failures
+  // keep the base64, so this never blocks Generate.
+  if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
+    if (typeof model.profile_base64 === 'string' &&
+        model.profile_base64.startsWith('data:')) {
+      model.profile_base64 =
+        await uploadImageOrBase64(model.profile_base64, 'profile');
+    }
+    for (const proj of (Array.isArray(model.projects) ? model.projects : [])) {
+      if (proj && typeof proj.image_base64 === 'string' &&
+          proj.image_base64.startsWith('data:')) {
+        proj.image_base64 =
+          await uploadImageOrBase64(proj.image_base64, 'project');
+      }
+    }
   }
 
   model.skills     = Array.isArray(model.skills)     ? model.skills     : [];
@@ -666,28 +704,18 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
 
   if (!setPortfolio(model)) return;
 
-  // ── Backend Save ──
-  const fcToken   = localStorage.getItem('fc_token');
-  let   currentId = localStorage.getItem('currentPortfolioId');
-  const API = (window.FolioAPI && window.FolioAPI.API_URL) ||
-    'https://folio-craft-two.vercel.app/api';
+  // ── Backend Save ── (cookie auth via FolioAPI.apiFetch: refresh-on-401,
+  // server error message + err.code preserved for the toast below)
+  let currentId = localStorage.getItem('currentPortfolioId');
 
-  async function apiCall(path, method, body) {
-    const res = await fetch(API + path, {
+  function apiCall(path, method, body) {
+    return window.FolioAPI.apiFetch(path, {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${fcToken}`,
-      },
       body: body ? JSON.stringify(body) : undefined,
     });
-    let data = {};
-    try { data = await res.json(); } catch { /* non-JSON */ }
-    if (!res.ok) throw new Error(data.error || `Server error: ${res.status}`);
-    return data;
   }
 
-  if (fcToken) {
+  if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
     try {
       if (!currentId) {
         const createData = await apiCall('/portfolio/create', 'POST', {

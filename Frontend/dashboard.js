@@ -15,19 +15,24 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
   applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 });
 
-// Auth Check
-const token = localStorage.getItem('fc_token');
-if (!token) window.location.replace('index.html?login=required');
+// Auth Check — cookie session; cached fc_user is the instant signal and
+// checkSession() below reconciles it with the server (401 -> login).
+if (!window.FolioAPI || !window.FolioAPI.isLoggedIn()) {
+  window.location.replace('index.html?login=required');
+}
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// User Info 
+// User Info
 let user = {};
 try { user = JSON.parse(localStorage.getItem('fc_user') || '{}') || {}; } catch { user = {}; }
-if (user.name) {
-  const firstName    = user.name.split(' ')[0];
-  const avatarLetter = user.name.charAt(0).toUpperCase();
+
+function renderUser(u) {
+  user = u || {};
+  if (!user.name) return;
+  const firstName    = String(user.name).split(' ')[0];
+  const avatarLetter = String(user.name).charAt(0).toUpperCase();
 
   document.getElementById('userName').textContent  = firstName;
   document.getElementById('userName2').textContent = firstName;
@@ -49,6 +54,33 @@ if (user.name) {
   if (mainAvatar)    mainAvatar.innerHTML    = avatarHTML;
   if (sidebarAvatar) sidebarAvatar.innerHTML = avatarHTML;
 }
+renderUser(user);
+
+// ── Email verification banner ──
+function renderVerifyBanner(u) {
+  const banner = document.getElementById('verifyBanner');
+  if (!banner) return;
+  const show = !!(u && u.verificationRequired && !u.isVerified);
+  banner.style.display = show ? '' : 'none';
+}
+
+document.getElementById('resendVerifyBtn')?.addEventListener('click', async function() {
+  const status = document.getElementById('verifyBannerStatus');
+  this.disabled = true;
+  if (status) status.textContent = 'Sending…';
+  try {
+    const data = await window.FolioAPI.resendVerification();
+    if (status) status.textContent =
+      data.message || 'Verification email sent. Please check your inbox.';
+  } catch (err) {
+    if (status) status.textContent =
+      err.message || 'Could not resend. Please try again.';
+  } finally {
+    this.disabled = false;
+  }
+});
+renderVerifyBanner(user);
+
 //  Mobile Sidebar 
 const sidebar        = document.getElementById('sidebar');
 const sidebarOverlay = document.getElementById('sidebarOverlay');
@@ -106,26 +138,10 @@ function formatDateTimeShort(dateStr) {
   return `${dateFormatted} · ${timeFormatted}`;
 }
 
-// API Helper
-async function apiFetch(endpoint, options = {}) {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...options.headers
-    }
-  });
-  let data = {};
-  try { data = await res.json(); } catch { /* non-JSON */ }
-  if (res.status === 401) {
-    ['fc_token', 'fc_user', 'portfolioData', 'currentPortfolioId']
-      .forEach((k) => localStorage.removeItem(k));
-    window.location.replace('index.html?login=expired');
-    throw new Error('Session expired');
-  }
-  if (!res.ok) throw new Error(data.error || `Server error: ${res.status}`);
-  return data;
+// API Helper — FolioAPI.apiFetch sends session cookies, refreshes once on
+// 401, and throws errors preserving the server message + err.code.
+function apiFetch(endpoint, options = {}) {
+  return window.FolioAPI.apiFetch(endpoint, options);
 }
 
 // Load Portfolios
@@ -244,6 +260,17 @@ async function loadPortfolios() {
             </svg>
             Preview
           </a>
+          <button class="btn-action"
+                  data-versions-portfolio="${esc(p._id)}"
+                  data-portfolio-name="${esc(p.portfolioName || 'My Portfolio')}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1,4 1,10 7,10"/>
+              <path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
+              <polyline points="12,7 12,12 15,15"/>
+            </svg>
+            History
+          </button>
           <button class="btn-action btn-action--danger"
                   data-delete-portfolio="${esc(p._id)}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -285,7 +312,9 @@ document.addEventListener('click', async (e) => {
     return;
   }
   const del = e.target.closest('[data-delete-portfolio]');
-  if (del) deletePortfolio(del.dataset.deletePortfolio);
+  if (del) { deletePortfolio(del.dataset.deletePortfolio); return; }
+  const ver = e.target.closest('[data-versions-portfolio]');
+  if (ver) openVersions(ver.dataset.versionsPortfolio, ver.dataset.portfolioName);
 });
 
 // Delete Portfolio
@@ -294,18 +323,10 @@ async function deletePortfolio(id) {
 if (!confirmed) return;
 
   try {
-    const res = await fetch(`${API_URL}/portfolio/${id}`, {
-      method:  'DELETE',
-      headers: { Authorization: `Bearer ${token}` }
-    });
-
-    if (res.ok) {
-      loadPortfolios();
-    } else {
-      alert('Failed to delete. Please try again.');
-    }
-  } catch {
-    alert('Network error. Please try again.');
+    await apiFetch('/portfolio/' + encodeURIComponent(id), { method: 'DELETE' });
+    loadPortfolios();
+  } catch (err) {
+    alert(err.message || 'Failed to delete. Please try again.');
   }
 }
 
@@ -319,8 +340,9 @@ let chartsRendered = false;
 document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e) {
   e.preventDefault();
 
-  const portfolioSection  = document.querySelector('.section:not(#analyticsSection):not(#messagesSection)');
+  const portfolioSection  = document.querySelector('.section:not(#analyticsSection):not(#messagesSection):not(#settingsSection)');
   const messagesSection   = document.getElementById('messagesSection');
+  const settingsSection   = document.getElementById('settingsSection');
   const analyticsSection  = document.getElementById('analyticsSection');
 
   // Toggle
@@ -330,11 +352,13 @@ document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e
     analyticsSection.style.display = 'none';
     portfolioSection.style.display = '';
     if (messagesSection) messagesSection.style.display = '';
+    if (settingsSection) settingsSection.style.display = '';
     this.classList.remove('active');
     document.querySelector('.nav-item.active:not(#analyticsNavBtn)')?.classList.add('active');
   } else {
     portfolioSection.style.display  = 'none';
     if (messagesSection) messagesSection.style.display = 'none';
+    if (settingsSection) settingsSection.style.display = 'none';
     analyticsSection.style.display  = '';
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     this.classList.add('active');
@@ -357,13 +381,9 @@ async function renderAnalyticsCharts() {
   // Real data fetch
   let stats = null;
   try {
-    const res  = await fetch(API_URL + '/analytics/overview', {
-      headers: { Authorization: 'Bearer ' + token }
-    });
-    if (res.status === 401) { window.location.replace('index.html?login=expired'); return; }
-    const data = await res.json();
+    const data = await apiFetch('/analytics/overview');
     stats      = data.stats;
-  } catch(e) {}
+  } catch(e) { if (e.status === 401) return; }
 
   // Stats update
   document.getElementById('anTotalViews').textContent = stats?.totalViews || 0;
@@ -436,8 +456,7 @@ async function renderAnalyticsCharts() {
   // Portfolio bar chart
   let portfolios = [];
   try {
-    const res  = await fetch(API_URL + '/portfolio/all', { headers: { Authorization: 'Bearer ' + token } });
-    const data = await res.json();
+    const data = await apiFetch('/portfolio/all');
     portfolios = data.portfolios || [];
   } catch(e) {}
 
@@ -465,7 +484,7 @@ async function renderAnalyticsCharts() {
 // ── Messages / Inbox ──
 // GET /api/messages -> { success, messages: [...], unreadCount }
 // PATCH /api/messages/:id/read, DELETE /api/messages/:id
-// Uses the dashboard apiFetch helper (Bearer token; 401 -> login redirect).
+// Uses FolioAPI.apiFetch (session cookies; refresh-on-401, then login redirect).
 let inboxMessages = [];
 
 function updateUnreadBadges(unreadCount) {
@@ -602,3 +621,222 @@ document.getElementById('messagesNavBtn')?.addEventListener('click', (e) => {
 });
 
 loadMessages();
+
+
+// ── Username / public link settings ──
+const usernameInput   = document.getElementById('usernameInput');
+const saveUsernameBtn = document.getElementById('saveUsernameBtn');
+const usernameStatus  = document.getElementById('usernameStatus');
+let usernameCheckTimer = null;
+let usernameAvailable  = false;
+
+function publicLinkFor(username) {
+  return window.location.origin + '/p/' + username;
+}
+
+function renderUsername(u) {
+  const current = (u && u.username) || '';
+  const wrap = document.getElementById('usernameCurrentWrap');
+  const link = document.getElementById('usernameCurrentLink');
+  const placeholder = document.getElementById('usernamePlaceholder');
+  const example = document.getElementById('usernameExample');
+  const prefix = document.getElementById('usernamePrefix');
+  if (prefix) prefix.textContent = window.location.host + '/p/';
+  if (example) example.textContent = window.location.host + '/p/your-name';
+  if (current) {
+    if (wrap) wrap.style.display = '';
+    if (placeholder) placeholder.style.display = 'none';
+    if (link) { link.href = publicLinkFor(current); link.textContent = publicLinkFor(current); }
+    if (usernameInput && document.activeElement !== usernameInput) {
+      usernameInput.value = current;
+    }
+  } else {
+    if (wrap) wrap.style.display = 'none';
+    if (placeholder) placeholder.style.display = '';
+  }
+}
+
+function setUsernameStatus(msg, type) {
+  if (!usernameStatus) return;
+  usernameStatus.textContent = msg || '';
+  usernameStatus.className = 'username-status' + (type ? ' username-status--' + type : '');
+}
+
+async function checkUsernameAvailability(value) {
+  const current = (user && user.username) || '';
+  if (!value) {
+    usernameAvailable = false;
+    if (saveUsernameBtn) saveUsernameBtn.disabled = true;
+    setUsernameStatus('');
+    return;
+  }
+  if (value === current) {
+    usernameAvailable = false;
+    if (saveUsernameBtn) saveUsernameBtn.disabled = true;
+    setUsernameStatus('This is your current username.', '');
+    return;
+  }
+  setUsernameStatus('Checking availability…', '');
+  try {
+    const data = await window.FolioAPI.checkUsername(value);
+    // Ignore stale responses if the input changed while checking.
+    if (!usernameInput || usernameInput.value.trim() !== value) return;
+    usernameAvailable = !!data.available;
+    if (saveUsernameBtn) saveUsernameBtn.disabled = !usernameAvailable;
+    setUsernameStatus(
+      data.available
+        ? '"' + value + '" is available.'
+        : (data.reason || data.message || '"' + value + '" is not available.'),
+      data.available ? 'ok' : 'error');
+  } catch (err) {
+    if (!usernameInput || usernameInput.value.trim() !== value) return;
+    usernameAvailable = false;
+    if (saveUsernameBtn) saveUsernameBtn.disabled = true;
+    setUsernameStatus(err.message || 'Could not check availability.', 'error');
+  }
+}
+
+usernameInput?.addEventListener('input', () => {
+  const value = usernameInput.value.trim();
+  usernameAvailable = false;
+  if (saveUsernameBtn) saveUsernameBtn.disabled = true;
+  clearTimeout(usernameCheckTimer);
+  usernameCheckTimer = setTimeout(() => checkUsernameAvailability(value), 450);
+});
+
+saveUsernameBtn?.addEventListener('click', async function() {
+  const value = usernameInput.value.trim();
+  if (!value || !usernameAvailable) return;
+  this.disabled = true;
+  setUsernameStatus('Saving…', '');
+  try {
+    const data = await window.FolioAPI.setUsername(value);
+    user = window.FolioAPI.getCurrentUser() || user;
+    renderUsername(user);
+    usernameAvailable = false;
+    setUsernameStatus(
+      data.message || 'Username saved. Your public link is ready to share.', 'ok');
+  } catch (err) {
+    setUsernameStatus(err.message || 'Could not save username.', 'error');
+    this.disabled = false;
+  }
+});
+
+document.getElementById('copyUsernameLinkBtn')?.addEventListener('click', async () => {
+  const current = (user && user.username) || '';
+  const status = document.getElementById('usernameCopyStatus');
+  if (!current) return;
+  try {
+    await navigator.clipboard.writeText(publicLinkFor(current));
+    if (status) status.textContent = 'Copied!';
+  } catch {
+    if (status) status.textContent = publicLinkFor(current);
+  }
+  setTimeout(() => { if (status) status.textContent = ''; }, 2500);
+});
+renderUsername(user);
+
+// ── Version history ──
+const versionsOverlay = document.getElementById('versionsOverlay');
+const versionsList    = document.getElementById('versionsList');
+const versionsStatus  = document.getElementById('versionsStatus');
+let versionsPortfolioId = null;
+
+function versionSummaryText(v) {
+  const sum = v && v.summary;
+  if (!sum) return '';
+  if (typeof sum === 'string') return sum;
+  const parts = [sum.portfolioName, sum.fullname, sum.title,
+    sum.selectedTemplate || sum.template].filter(Boolean);
+  return parts.join(' · ');
+}
+
+function closeVersions() {
+  if (versionsOverlay) versionsOverlay.style.display = 'none';
+  versionsPortfolioId = null;
+}
+
+async function openVersions(portfolioId, portfolioName) {
+  versionsPortfolioId = portfolioId;
+  if (!versionsOverlay || !versionsList) return;
+  document.getElementById('versionsSub').textContent = portfolioName || '';
+  versionsStatus.textContent = '';
+  versionsList.innerHTML = '<p class="versions-empty">Loading versions…</p>';
+  versionsOverlay.style.display = 'flex';
+  try {
+    const versions = await window.FolioAPI.getVersions(portfolioId);
+    if (versionsPortfolioId !== portfolioId) return; // closed / switched
+    if (!versions.length) {
+      versionsList.innerHTML =
+        '<p class="versions-empty">No saved versions yet. Versions are ' +
+        'recorded when your portfolio changes.</p>';
+      return;
+    }
+    versionsList.innerHTML = versions.map((v) => {
+      const summary = versionSummaryText(v);
+      return `
+      <div class="version-row">
+        <div class="version-info">
+          <span class="version-date">${esc(v.createdAt ? formatDateTime(v.createdAt) : '')}</span>
+          <span class="version-reason">${esc(v.reason || 'Saved version')}</span>
+          ${summary ? `<span class="version-summary">${esc(summary)}</span>` : ''}
+        </div>
+        <button class="btn-action" data-restore-version="${esc(v._id)}">Restore</button>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    versionsList.innerHTML = '';
+    versionsStatus.textContent =
+      err.message || 'Could not load version history.';
+  }
+}
+
+versionsList?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-restore-version]');
+  if (!btn || !versionsPortfolioId) return;
+  const confirmed = await showConfirmModal(
+    'Restore this version? Your current portfolio content will be replaced ' +
+    'with the selected version.', 'Restore');
+  if (!confirmed) return;
+  btn.disabled = true;
+  versionsStatus.textContent = 'Restoring…';
+  try {
+    const portfolio = await window.FolioAPI.restoreVersion(
+      versionsPortfolioId, btn.dataset.restoreVersion);
+    if (portfolio && localStorage.getItem('currentPortfolioId') === versionsPortfolioId) {
+      localStorage.setItem('portfolioData', JSON.stringify(portfolio));
+    }
+    versionsStatus.textContent = 'Version restored.';
+    await loadPortfolios();
+    setTimeout(closeVersions, 700);
+  } catch (err) {
+    btn.disabled = false;
+    versionsStatus.textContent =
+      err.message || 'Could not restore this version.';
+  }
+});
+
+document.getElementById('versionsCloseBtn')?.addEventListener('click', closeVersions);
+versionsOverlay?.addEventListener('click', (e) => {
+  if (e.target === versionsOverlay) closeVersions();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && versionsOverlay &&
+      versionsOverlay.style.display !== 'none') closeVersions();
+});
+
+// ── Session sync ──
+// Cached fc_user rendered instantly above; now confirm the cookie session
+// and refresh user-dependent UI (verification banner, username).
+if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
+  window.FolioAPI.checkSession()
+    .then((freshUser) => {
+      renderUser(freshUser);
+      renderVerifyBanner(freshUser);
+      renderUsername(freshUser);
+    })
+    .catch((err) => {
+      // 401: apiFetch already cleared auth + redirected to login.
+      if (err.status !== 401) console.warn('Session check failed:', err.message);
+    });
+}

@@ -16,8 +16,10 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
   applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 });
 
-/* ── Nav: logged-in users get Dashboard instead of Login ── */
-if (localStorage.getItem('fc_token')) {
+/* ── Nav: logged-in users get Dashboard instead of Login ──
+   Cookie auth: the cached fc_user object is the login signal (the session
+   itself is an httpOnly cookie JS cannot read). */
+if (localStorage.getItem('fc_user')) {
   const loginBtn = document.getElementById('navLoginBtn');
   if (loginBtn) {
     loginBtn.textContent = 'Dashboard';
@@ -25,7 +27,8 @@ if (localStorage.getItem('fc_token')) {
   }
 }
 
-document.getElementById('footerYear').textContent = new Date().getFullYear();
+const footerYearEl = document.getElementById('footerYear');
+if (footerYearEl) footerYearEl.textContent = new Date().getFullYear();
 
 /* ── Live template previews with sample data ──
    Templates read localStorage 'portfolioData' as soon as they load, so

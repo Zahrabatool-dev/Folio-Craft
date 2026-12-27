@@ -171,3 +171,147 @@
 @media (prefers-reduced-motion: reduce) {
   .tpl-gallery-card, .tpl-preview-overlay, .tpl-preview-overlay span { transition: none; }
 }
+
+/* ── Phase 2: nav pill on templates page ──
+   Login is ghost here (Get started is the filled action); both sit
+   inside the shared .nav-right pill from style.css at 40px height. */
+.tpl-nav-login {
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.tpl-nav-login:hover {
+  background: var(--a-dim);
+  color: var(--a);
+  box-shadow: none;
+  filter: none;
+}
+
+.tpl-get-started {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
+  line-height: 1;
+}
+
+/* ── Phase 2: CTA strip above the footer ── */
+.tpl-cta {
+  margin-top: 56px;
+  padding: 40px 28px;
+  text-align: center;
+  border: 1px solid var(--border-hi);
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--a-dim), var(--b-dim));
+}
+
+.tpl-cta h2 {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  margin-bottom: 10px;
+}
+
+.tpl-cta p {
+  max-width: 460px;
+  margin: 0 auto 24px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.tpl-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 30px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 8px 24px var(--glow-a);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.tpl-cta-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px var(--glow-a);
+}
+
+/* ── Phase 2: templates footer must be visible ──
+   style.css starts .footer-brand/.footer-links-group at opacity:0
+   and only the landing page's script.js observer adds .visible.
+   templates.js has no such observer, so the footer rendered blank.
+   Scope the override to .tpl-footer so the landing animation and
+   its reveal are untouched. */
+.tpl-footer .footer-brand,
+.tpl-footer .footer-links-group {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* Roomier grid: the Templates column holds all 10 links in 2 columns */
+.tpl-footer .footer-inner {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .9fr);
+  max-width: 1100px;
+}
+
+.tpl-footer .footer-divider,
+.tpl-footer .footer-bottom { max-width: 1100px; }
+
+.tpl-footer-template-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 18px;
+}
+
+.tpl-footer-template-links a {
+  font-size: 14px;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color .2s, padding-left .2s;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tpl-footer-template-links a:hover {
+  color: var(--a);
+  padding-left: 4px;
+}
+
+@media (max-width: 900px) {
+  /* Get started hides (existing rule); Login + toggle stay in pill */
+  .tpl-get-started { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .tpl-footer .footer-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .tpl-footer .footer-brand { grid-column: 1 / -1; order: 1; }
+  .tpl-footer .tpl-footer-templates { grid-column: 1 / -1; order: 2; }
+  .tpl-footer-template-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tpl-footer .footer-links-group:nth-child(2) { order: 3; }
+  .tpl-footer .footer-links-group:nth-child(4) { order: 4; }
+}
+
+@media (max-width: 600px) {
+  .tpl-cta { padding: 32px 20px; margin-top: 40px; }
+  .tpl-nav-login { padding: 0 13px; }
+}
+
+@media (max-width: 560px) {
+  .tpl-footer .footer-inner { grid-template-columns: minmax(0, 1fr); }
+  .tpl-footer-template-links { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tpl-footer .footer-links-group:nth-child(2),
+  .tpl-footer .footer-links-group:nth-child(4) { order: initial; }
+  .tpl-footer .tpl-footer-templates { order: initial; }
+}

@@ -22,9 +22,7 @@ document.getElementById('themeBtn').addEventListener('click', toggleTheme);
 
 /* ---- CTA ---- */
 document.getElementById('getStartedBtn').addEventListener('click', () => {
-  const token = localStorage.getItem('fc_token');
-  
-  if (token) {
+  if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
     // Already logged in — dashboard pe bhejo
     window.location.href = 'dashboard.html';
     return;
@@ -200,7 +198,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
   // ── Nav Update ──
   function updateNav() {
     const user = window.FolioAPI && window.FolioAPI.getCurrentUser();
-    if (user && localStorage.getItem('fc_token')) {
+    if (user && window.FolioAPI.isLoggedIn()) {
       navLoginBtn.style.display = 'none';
       navUserInfo.style.display = 'flex';
       navUserName.textContent   = String(user.name || 'User').split(' ')[0];
@@ -225,8 +223,8 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
   });
   loginTab.addEventListener('click',    function() { switchTab('login'); });
   registerTab.addEventListener('click', function() { switchTab('register'); });
-  navLogoutBtn.addEventListener('click', function() {
-    window.FolioAPI.logout();
+  navLogoutBtn.addEventListener('click', async function() {
+    await window.FolioAPI.logout(); // revokes cookies, then redirects home
     updateNav();
   });
 
@@ -239,8 +237,11 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     setBtnLoading(btn, true);
     clearMessage();
     try {
-      await window.FolioAPI.login(email, pass);
-      showMessage('Logged in!', 'success');
+      const loginData = await window.FolioAPI.login(email, pass);
+      const lu = loginData.user || {};
+      showMessage(lu.verificationRequired && !lu.isVerified
+        ? 'Logged in! Please verify your email to publish — check your inbox for the verification link.'
+        : 'Logged in!', 'success');
       updateNav();
       setTimeout(function() {
         hideModal();
@@ -262,13 +263,15 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     setBtnLoading(btn, true);
     clearMessage();
     try {
-      await window.FolioAPI.register(name, email, pass);
-      showMessage('Account created! ', 'success');
+      const regData = await window.FolioAPI.register(name, email, pass);
+      showMessage(regData.message ||
+        'Account created! We sent a verification email — please click the link in it to verify your account before publishing.',
+        'success');
       updateNav();
       setTimeout(function() {
         hideModal();
         window.location.href = 'dashboard.html';
-      }, 1200);
+      }, 2200);
     } catch(err) {
       showMessage(err.message);
       setBtnLoading(btn, false);
@@ -278,10 +281,37 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
   // ── Init ──
   updateNav();
   window.showAuthModal = showModal;
+  document.addEventListener('fc:session-updated', updateNav);
+  window.addEventListener('fc:session-updated', updateNav);
 
   const params = new URLSearchParams(window.location.search);
   const loginParam = params.get('login');
   const errorParam = params.get('error');
+  const googleParam = params.get('google');
+
+  // Cookie session is the source of truth: if we have a cached user (or just
+  // came back from Google), reconcile with the server and refresh the nav.
+  // The pending-Google redirect to the dashboard is handled in api.js.
+  if (window.FolioAPI &&
+      (window.FolioAPI.isLoggedIn() || googleParam === 'success')) {
+    window.FolioAPI.checkSession()
+      .then(function() {
+        updateNav();
+        if (googleParam === 'success') {
+          window.history.replaceState({}, document.title,
+            window.location.pathname);
+        }
+      })
+      .catch(function() {
+        updateNav(); // apiFetch already cleared a dead cached session
+        if (googleParam === 'success') {
+          showModal();
+          showMessage('Google login could not be completed. Please try again or use email login.', 'error');
+          window.history.replaceState({}, document.title,
+            window.location.pathname);
+        }
+      });
+  }
   if (loginParam === 'required' || loginParam === 'expired' || errorParam) {
     showModal();
     showMessage(
@@ -377,7 +407,9 @@ document.getElementById('forgotBtn')?.addEventListener('click', function() {
     'https://folio-craft-two.vercel.app/api';
   fetch(apiBase + '/auth/forgot-password', {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json',
+               'X-FolioCraft-Client': 'web' },
     body:    JSON.stringify({ email })
   })
   .then(async (r) => {
@@ -434,8 +466,7 @@ document.getElementById('footerResetBtn')?.addEventListener('click', function(e)
 
 document.getElementById('footerDashboardBtn')?.addEventListener('click', function(e) {
   e.preventDefault();
-  const token = localStorage.getItem('fc_token');
-  if (token) {
+  if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
     window.location.href = 'dashboard.html';
   } else {
     window.showAuthModal && window.showAuthModal();

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Verify Email | FolioCraft</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="reset-password.css"/>
+  <style>
+    .verify-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+    .verify-actions .auth-submit { text-align: center; text-decoration: none; }
+    .verify-resend {
+      background: transparent; border: 1.5px solid var(--border-hi);
+      color: var(--text-2); border-radius: 14px; padding: 12px 16px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      font-family: 'Instrument Sans', sans-serif; transition: all .2s ease;
+    }
+    .verify-resend:hover:not(:disabled) { color: var(--a); border-color: var(--a); }
+    .verify-resend:disabled { opacity: .6; cursor: wait; }
+  </style>
+</head>
+<body class="light">
+
+  <div class="bg" aria-hidden="true">
+    <div class="bg-orb bg-orb--a"></div>
+    <div class="bg-orb bg-orb--b"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <div class="reset-wrap">
+    <div class="reset-card">
+
+      <div class="reset-logo">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="1.5">
+          <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#5b4de8"/>
+              <stop offset="100%" stop-color="#0ba89a"/>
+            </linearGradient>
+          </defs>
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+          <polyline points="22,6 12,13 2,6"/>
+        </svg>
+      </div>
+
+      <h1 class="reset-title">Verify Email</h1>
+      <p class="reset-sub" id="verifySub">Confirming your email address…</p>
+
+      <div class="reset-message" id="verifyMessage" style="display:none"></div>
+
+      <div class="verify-actions">
+        <a href="dashboard.html" class="auth-submit" id="dashboardBtn" style="display:none">Go to Dashboard</a>
+        <a href="index.html?login=required" class="auth-submit" id="loginBtn" style="display:none">Login</a>
+        <button type="button" class="verify-resend" id="resendBtn" style="display:none">
+          Resend verification email
+        </button>
+      </div>
+
+      <a href="index.html" class="back-link">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Back to Home
+      </a>
+
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+  (function() {
+    const THEME_KEY = 'fc_theme';
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark') {
+      document.body.classList.remove('light', 'dark');
+      document.body.classList.add(saved);
+    }
+
+    const msgEl       = document.getElementById('verifyMessage');
+    const subEl       = document.getElementById('verifySub');
+    const dashboardBtn = document.getElementById('dashboardBtn');
+    const loginBtn    = document.getElementById('loginBtn');
+    const resendBtn   = document.getElementById('resendBtn');
+    const loggedIn    = !!(window.FolioAPI && window.FolioAPI.isLoggedIn());
+    const token       = new URLSearchParams(window.location.search).get('token');
+
+    function showMessage(msg, type) {
+      msgEl.textContent   = msg;
+      msgEl.className     = 'reset-message ' + type;
+      msgEl.style.display = 'flex';
+    }
+
+    function showActions() {
+      // Logged-in users go straight to the dashboard; others log in first.
+      dashboardBtn.style.display = loggedIn ? '' : 'none';
+      loginBtn.style.display     = loggedIn ? 'none' : '';
+      // Resend only makes sense with a session to resend for.
+      resendBtn.style.display    = loggedIn ? '' : 'none';
+    }
+
+    resendBtn.addEventListener('click', async function() {
+      this.disabled    = true;
+      this.textContent = 'Sending…';
+      try {
+        const data = await window.FolioAPI.resendVerification();
+        showMessage(data.message ||
+          'Verification email sent. Please check your inbox.', 'success');
+      } catch (err) {
+        showMessage(err.message ||
+          'Could not resend the verification email. Please try again.', 'error');
+      } finally {
+        this.disabled    = false;
+        this.textContent = 'Resend verification email';
+      }
+    });
+
+    if (!token) {
+      subEl.textContent = 'This verification link is incomplete.';
+      showMessage('No verification token found in this link. Please open the ' +
+        'full link from your verification email' +
+        (loggedIn ? ', or resend a new one below.' : ', then log in.'), 'error');
+      showActions();
+      return;
+    }
+
+    // Direct fetch (not apiFetch): an invalid/expired token must show an
+    // inline error here, never trigger the session-expired redirect.
+    // credentials:'include' lets the backend update the current session.
+    fetch('https://folio-craft-two.vercel.app/api/auth/verify-email?token=' +
+          encodeURIComponent(token), {
+      credentials: 'include',
+      headers: { 'X-FolioCraft-Client': 'web' }
+    })
+    .then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || data.message ||
+          'This verification link is invalid or has expired.');
+      }
+      return data;
+    })
+    .then(async (data) => {
+      subEl.textContent = 'Your email address is verified.';
+      showMessage(data.message ||
+        'Email verified successfully. You can now publish your portfolio.',
+        'success');
+      // Refresh the cached user so the dashboard banner disappears.
+      if (loggedIn) {
+        try { await window.FolioAPI.checkSession(); } catch { /* banner refreshes on dashboard */ }
+      }
+      showActions();
+      resendBtn.style.display = 'none'; // already verified
+    })
+    .catch((err) => {
+      subEl.textContent = 'Verification failed.';
+      showMessage(err.message +
+        (loggedIn
+          ? ' You can request a fresh verification email below.'
+          : ' Please log in and request a fresh verification email from your dashboard.'),
+        'error');
+      showActions();
+    });
+  })();
+  </script>
+
+</body>
+</html>

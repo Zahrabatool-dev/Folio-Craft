@@ -1,11 +1,17 @@
-
 'use strict';
 
 // ── Backend URL ──
     const API_URL = 'https://folio-craft-two.vercel.app/api';
-// ── Token Helper ──
-const getToken  = ()        => localStorage.getItem('fc_token');
-const setToken  = (token)   => localStorage.setItem('fc_token', token);
+
+// ── Cookie auth (Phase 2) ──
+// Sessions live in httpOnly cookies (fc_access / fc_refresh) set by the
+// backend; JS never sees a token. localStorage only caches the safe user
+// object (fc_user) for instant nav/dashboard rendering.
+// Migration cleanup: drop any legacy bearer token from before Phase 2.
+localStorage.removeItem('fc_token');
+
+const CLIENT_HEADERS = { 'X-FolioCraft-Client': 'web' };
+
 const clearAuth = ()        => {
   // Remove everything tied to the previous user so the next person on
   // this browser does not see or edit their portfolio.
@@ -15,70 +21,132 @@ const clearAuth = ()        => {
 };
 const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const isLoggedIn = ()       => !!getToken();
+
+// Logged-in state is the cached user object; the cookie is the real
+// credential and checkSession() reconciles the cache with the server.
+const isLoggedIn = () => {
+  const u = getCurrentUser();
+  return !!(u && (u._id || u.id || u.email || u.name));
+};
+
+function storeUser(user) {
+  if (user && typeof user === 'object') {
+    localStorage.setItem('fc_user', JSON.stringify(user));
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('fc:session-updated',
+      { detail: { user: user || null } }));
+  } catch { /* CustomEvent unsupported - nav refresh is best-effort */ }
+}
+
+function redirectToLoginExpired() {
+  if (!/index\.html$/.test(window.location.pathname) &&
+      window.location.pathname !== '/') {
+    window.location.href = 'index.html?login=expired';
+  }
+}
+
+// Endpoints whose 401 must never trigger a refresh attempt or a redirect:
+// wrong password / bad registration input is shown inline in the modal.
+const NO_REFRESH_PREFIXES = ['/auth/login', '/auth/register',
+  '/auth/refresh', '/auth/logout', '/auth/forgot-password',
+  '/auth/reset-password', '/auth/verify-email'];
+
+let refreshPromise = null;
+function tryRefresh() {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS }
+    }).then((r) => r.ok).catch(() => false)
+      .finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+}
 
 // ── Base Fetch Helper ──
+// Every request sends the session cookies (credentials:'include') plus the
+// client header the backend requires for cookie-auth CSRF defence.
+// On 401 it tries POST /auth/refresh once and retries the original request
+// once; if refresh fails and we believed we were logged in, auth is cleared
+// and the user is sent to the login modal (never on index itself, no loops).
+// Thrown errors preserve the server message plus err.code / err.status
+// (e.g. code 'EMAIL_NOT_VERIFIED' on publish, 'CLOUDINARY_NOT_CONFIGURED').
 async function apiFetch(endpoint, options = {}) {
-  const token = getToken();
+  const { _retried, ...fetchOptions } = options;
+  const hadUser = isLoggedIn();
 
-  const defaultHeaders = {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  };
-
+  let res;
   try {
-    const res = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers: { ...defaultHeaders, ...(options.headers || {}) }
-    });
-
-    let data = {};
-    try { data = await res.json(); } catch { /* non-JSON response */ }
-
-    if (res.status === 401 && getToken()) {
-      clearAuth();
-      if (!/index\.html$/.test(window.location.pathname) &&
-          window.location.pathname !== '/') {
-        window.location.href = 'index.html?login=expired';
+    res = await fetch(`${API_URL}${endpoint}`, {
+      ...fetchOptions,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...CLIENT_HEADERS,
+        ...(fetchOptions.headers || {})
       }
-    }
-    if (!res.ok) {
-      throw new Error(data.error || `Server error: ${res.status}`);
-    }
-
-    return data;
-
+    });
   } catch (err) {
-    if (err.name === 'TypeError' && err.message === 'Failed to fetch') {
-      throw new Error('Cannot connect to server. Check your internet connection');
+    if (err.name === 'TypeError') {
+      const netErr = new Error(
+        'Cannot connect to server. Check your internet connection');
+      netErr.code = 'NETWORK_ERROR';
+      throw netErr;
     }
     throw err;
   }
+
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON response */ }
+
+  if (res.status === 401 && !_retried &&
+      !NO_REFRESH_PREFIXES.some((pre) => endpoint.startsWith(pre))) {
+    if (await tryRefresh()) {
+      return apiFetch(endpoint, { ...options, _retried: true });
+    }
+    if (hadUser) {
+      clearAuth();
+      redirectToLoginExpired();
+    }
+  }
+  if (!res.ok) {
+    const err = new Error(data.error || data.message ||
+      `Server error: ${res.status}`);
+    err.code   = data.code || null;
+    err.status = res.status;
+    err.data   = data;
+    throw err;
+  }
+  return data;
 }
 
 //   AUTH FUNCTIONS
 
-// Register
+// Register — backend sets session cookies; response is {success,message,user}
+// with NO token. New users are unverified (verificationRequired) until they
+// click the link in the verification email.
 async function register(name, email, password) {
   const data = await apiFetch('/auth/register', {
     method: 'POST',
     body: JSON.stringify({ name, email, password })
   });
-  if (!data.token) throw new Error('Registration failed. Please try again.');
-  setToken(data.token);
-  localStorage.setItem('fc_user', JSON.stringify(data.user || {}));
+  if (!data.user) throw new Error('Registration failed. Please try again.');
+  localStorage.removeItem('fc_token'); // migration cleanup
+  storeUser(data.user);
   return data;
 }
 
-// Login
+// Login — backend sets session cookies; response is {success,message,user}.
 async function login(email, password) {
   const data = await apiFetch('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password })
   });
-  if (!data.token) throw new Error('Login failed. Please try again.');
-  setToken(data.token);
-  localStorage.setItem('fc_user', JSON.stringify(data.user || {}));
+  if (!data.user) throw new Error('Login failed. Please try again.');
+  localStorage.removeItem('fc_token'); // migration cleanup
+  storeUser(data.user);
 
   if (data.portfolio) {
     localStorage.setItem('portfolioData', JSON.stringify(data.portfolio));
@@ -87,10 +155,76 @@ async function login(email, password) {
   return data;
 }
 
-// Logout
-function logout() {
+// Logout — revoke + clear cookies server-side (best effort), then locally.
+async function logout() {
+  try {
+    await apiFetch('/auth/logout', { method: 'POST' });
+  } catch { /* already logged out / offline: still clear locally */ }
   clearAuth();
   window.location.href = 'index.html';
+}
+
+// Reconcile the cached fc_user with the cookie session. Resolves with the
+// fresh user; rejects (401, after one refresh attempt) when logged out.
+async function checkSession() {
+  const data = await apiFetch('/auth/me');
+  const user = data.user || data;
+  if (!user || typeof user !== 'object' || !(user._id || user.id || user.email)) {
+    throw new Error('Not logged in');
+  }
+  storeUser(user);
+  return user;
+}
+
+// Resend the verification email to the logged-in user.
+async function resendVerification() {
+  return apiFetch('/auth/resend-verification', { method: 'POST' });
+}
+
+// ── Username / slug ──
+async function checkUsername(username) {
+  return apiFetch('/auth/username-available?username=' +
+    encodeURIComponent(username));
+}
+
+async function setUsername(username) {
+  const data = await apiFetch('/auth/username', {
+    method: 'PUT',
+    body: JSON.stringify({ username })
+  });
+  if (data.user) storeUser(data.user);
+  else {
+    const u = getCurrentUser() || {};
+    u.username = data.username || username;
+    storeUser(u);
+  }
+  return data;
+}
+
+// ── Version history ──
+async function getVersions(portfolioId) {
+  const data = await apiFetch(
+    `/portfolio/${encodeURIComponent(portfolioId)}/versions`);
+  return data.versions || [];
+}
+
+async function restoreVersion(portfolioId, versionId) {
+  const data = await apiFetch(
+    `/portfolio/${encodeURIComponent(portfolioId)}/versions/` +
+    `${encodeURIComponent(versionId)}/restore`,
+    { method: 'POST' });
+  return data.portfolio || data;
+}
+
+// ── Image upload ──
+// Resolves {success,url,publicId}. When Cloudinary is not configured the
+// backend returns 501 with err.code 'CLOUDINARY_NOT_CONFIGURED' — callers
+// catch that (or any failure) and fall back to storing base64.
+async function uploadImage(dataUrl, kind) {
+  return apiFetch('/uploads/image', {
+    method: 'POST',
+    body: JSON.stringify({ image: dataUrl, kind: kind || 'image' })
+  });
 }
 
 // Current user
@@ -214,8 +348,9 @@ async function deletePortfolio(id) {
 // Google Login
 function loginWithGoogle() {
   // Mark that THIS browser started Google login. The callback handler
-  // below only accepts a token when this flag is present, so a crafted
-  // ?token=... link cannot silently log someone into another account.
+  // below only auto-redirects to the dashboard when this flag is present,
+  // so a crafted ?google=success link cannot bounce a visitor around.
+  // The session itself arrives as httpOnly cookies, never in the URL.
   sessionStorage.setItem('fc_google_pending', '1');
   window.location.href = API_URL + '/auth/google';
 }
@@ -228,6 +363,14 @@ window.FolioAPI = {
   isLoggedIn,
   getCurrentUser,
   loginWithGoogle,
+  checkSession,
+  resendVerification,
+  checkUsername,
+  setUsername,
+  getVersions,
+  restoreVersion,
+  uploadImage,
+  clearAuth,
 
   // Portfolio
   loadPortfolio,
@@ -506,25 +649,48 @@ function showInputModal(label, placeholder = '') {
 window.showConfirmModal = showConfirmModal;
 window.showInputModal   = showInputModal;
 
-(function handleGoogleCallback() {
+(function handleAuthCallback() {
   const params = new URLSearchParams(window.location.search);
-  const token  = params.get('token');
-  const name   = params.get('name');
-  const avatar = params.get('avatar');
+  const legacyToken = params.get('token');
+  const google = params.get('google');
 
-  if (token && name) {
-    // Only accept tokens for a Google login this browser actually started.
-    if (!sessionStorage.getItem('fc_google_pending')) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      return;
-    }
-    sessionStorage.removeItem('fc_google_pending');
-    localStorage.setItem('fc_token', token);
-    localStorage.setItem('fc_user', JSON.stringify({
-      name:   name,
-      avatar: avatar || ''
-    }));
-    window.history.replaceState({}, document.title, window.location.pathname);
-    window.location.href = 'dashboard.html';
+  function stripParams(names) {
+    names.forEach((n) => params.delete(n));
+    const qs = params.toString();
+    window.history.replaceState({}, document.title,
+      window.location.pathname + (qs ? '?' + qs : ''));
   }
+
+  if (legacyToken) {
+    // Legacy ?token= links (pre-cookie auth): never store the token.
+    // If a cookie session exists, continue to the dashboard; otherwise
+    // send the user to the login modal with the expired-session message.
+    stripParams(['token', 'name', 'avatar']);
+    sessionStorage.removeItem('fc_google_pending');
+    checkSession()
+      .then(() => { window.location.href = 'dashboard.html'; })
+      .catch(() => {
+        if (/index\.html$/.test(window.location.pathname) ||
+            window.location.pathname === '/') {
+          window.location.href = 'index.html?login=expired';
+        }
+        // Off-index, apiFetch already redirected when a cached user existed;
+        // with no cached user there is nothing to expire, so just stay.
+        else if (!isLoggedIn()) {
+          window.location.href = 'index.html?login=expired';
+        }
+      });
+    return;
+  }
+
+  if (google === 'success' && sessionStorage.getItem('fc_google_pending')) {
+    // Google callback: cookies are already set, no token in the URL.
+    sessionStorage.removeItem('fc_google_pending');
+    stripParams(['google']);
+    checkSession()
+      .then(() => { window.location.href = 'dashboard.html'; })
+      .catch(() => { window.location.href = 'index.html?login=expired'; });
+  }
+  // ?google=success without our pending flag is left for script.js, which
+  // syncs the nav from the cookie session without redirecting.
 })();

@@ -421,7 +421,8 @@ document.getElementById('qrContactBtn')?.addEventListener('click', function() {
     'END:VCARD'
   ].filter(Boolean).join('\n');
 
-  generateAndDownloadQR(vcard, slug(name) + '-contact-qr.png', btn, ' QR Contact');
+  generateQRPreview(vcard, slug(name) + '-contact-qr.png', btn,
+    'Contact QR', title ? name + ' \u00b7 ' + title : name);
 });
 
 
@@ -429,6 +430,8 @@ document.getElementById('qrContactBtn')?.addEventListener('click', function() {
 document.getElementById('qrWebsiteBtn')?.addEventListener('click', async function() {
   const btn = this;
 
+  // Existing custom input modal (api.js showInputModal), then the
+  // QR preview modal below - no window.prompt anywhere.
   const url = await window.showInputModal(
     'Enter your portfolio website URL',
     'https://yourname.netlify.app'
@@ -441,12 +444,78 @@ document.getElementById('qrWebsiteBtn')?.addEventListener('click', async functio
   }
 
   const name = D.fullname || D.fullName || D.name || 'portfolio';
-  generateAndDownloadQR(finalUrl, slug(name) + '-website-qr.png', btn, 'QR Website');
+  generateQRPreview(finalUrl, slug(name) + '-website-qr.png', btn,
+    'Website QR', finalUrl);
 });
 
-/* SHARED QR GENERATOR FUNCTION - fully local (vendored qrcode.min.js,
-   qrcode-generator by Kazuhiko Arase, MIT). Nothing is sent anywhere. */
-function generateAndDownloadQR(data, filename, btn, originalText) {
+/* SHARED QR GENERATOR + PREVIEW MODAL - fully local (vendored
+   qrcode.min.js, qrcode-generator by Kazuhiko Arase, MIT).
+   Nothing is sent anywhere. The PNG is only downloaded when the
+   user clicks Download PNG inside the modal. */
+let qrModalState = null; // { dataUrl, filename, returnFocusTo }
+
+function closeQRModal() {
+  const overlay = document.getElementById('qrModal');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', onQRModalKeydown);
+  const back = qrModalState && qrModalState.returnFocusTo;
+  qrModalState = null;
+  if (back && document.contains(back)) back.focus();
+}
+
+function onQRModalKeydown(e) {
+  if (e.key === 'Escape') closeQRModal();
+}
+
+function openQRModal(dataUrl, filename, title, subtitle, returnFocusTo) {
+  const overlay  = document.getElementById('qrModal');
+  const img      = document.getElementById('qrModalImg');
+  const titleEl  = document.getElementById('qrModalTitle');
+  const subEl    = document.getElementById('qrModalSub');
+  const closeBtn = document.getElementById('qrModalClose');
+  if (!overlay || !img || !titleEl) return false;
+
+  qrModalState = { dataUrl, filename, returnFocusTo };
+  // textContent only: user name/title/URL can never inject markup.
+  titleEl.textContent = title;
+  if (subEl) subEl.textContent = subtitle || '';
+  img.src = dataUrl;
+  img.alt = title + ' preview';
+
+  overlay.hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', onQRModalKeydown);
+  if (closeBtn) closeBtn.focus();
+  return true;
+}
+
+// Modal controls (markup lives in preview.html)
+(function wireQRModal() {
+  const overlay = document.getElementById('qrModal');
+  if (!overlay) return;
+  document.getElementById('qrModalClose')
+    ?.addEventListener('click', closeQRModal);
+  document.getElementById('qrModalCancel')
+    ?.addEventListener('click', closeQRModal);
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) closeQRModal();
+  });
+  document.getElementById('qrModalDownload')
+    ?.addEventListener('click', function() {
+      if (!qrModalState) return;
+      const link    = document.createElement('a');
+      link.download = qrModalState.filename;
+      link.href     = qrModalState.dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // Modal stays open so the user can re-download or close.
+    });
+})();
+
+function generateQRPreview(data, filename, btn, title, subtitle) {
   const originalHTML = btn.innerHTML;
   btn.disabled    = true;
   btn.textContent = ' Generating...';
@@ -483,12 +552,17 @@ function generateAndDownloadQR(data, filename, btn, originalText) {
       }
     }
 
-    const link    = document.createElement('a');
-    link.download = filename;
-    link.href     = canvas.toDataURL('image/png');
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const dataUrl = canvas.toDataURL('image/png');
+    if (!openQRModal(dataUrl, filename, title, subtitle, btn)) {
+      // Modal markup missing (should not happen): fall back to the
+      // old direct download rather than losing the QR entirely.
+      const link    = document.createElement('a');
+      link.download = filename;
+      link.href     = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
   } catch (err) {
     const msg = String((err && err.message) || err || '');
     alert(/overflow/i.test(msg)
@@ -534,17 +608,9 @@ publishBtn?.addEventListener('click', async function() {
   `;
 
   try {
-    const token = localStorage.getItem('fc_token');
-    const API   = window.FolioAPI.API_URL;
-
-    const res  = await fetch(`${API}/portfolio/${portfolioId}/publish`, {
-      method:  'POST',
-      headers: { Authorization: 'Bearer ' + token }
-    });
-    let data = {};
-    try { data = await res.json(); } catch { /* non-JSON */ }
-    if (!res.ok || !data.success) throw new Error(data.error || `Server error: ${res.status}`);
-    if (!data.shareUrl) throw new Error('Server did not return a share link.');
+    // Cookie session via api.js (credentials + CSRF header + refresh retry).
+    const data = await window.FolioAPI.publishPortfolio();
+    if (!data || !data.shareUrl) throw new Error('Server did not return a share link.');
     const shareUrl = data.shareUrl;
     D.isPublished = true;
     setUnpublishVisible(true);
@@ -552,7 +618,9 @@ publishBtn?.addEventListener('click', async function() {
     showShareModal(shareUrl);
 
   } catch(e) {
-    showPublishAlert('Failed to publish: ' + e.message);
+    showPublishAlert(e && e.code === 'EMAIL_NOT_VERIFIED'
+      ? 'Please verify your email before publishing. Check your inbox, or resend the verification email from your dashboard.'
+      : 'Failed to publish: ' + e.message);
   }
 
   publishBtn.disabled = false;

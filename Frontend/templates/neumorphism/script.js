@@ -11,8 +11,13 @@
     } catch (e) { return ''; }
   }
   function safeImg(v) {
-    return (typeof v === 'string' &&
-      /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(v)) ? v : '';
+    if (typeof v !== 'string') return '';
+    if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(v)) return v;
+    // Phase 2: Cloudinary-hosted images (exact host only, https only).
+    try {
+      var u = new URL(v);
+      return (u.protocol === 'https:' && u.hostname === 'res.cloudinary.com') ? u.href : '';
+    } catch (e) { return ''; }
   }
   function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
   function arr(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }

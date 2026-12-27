@@ -134,13 +134,13 @@
 
       let portfolio;
       try {
-        // Send the owner's token when present so the backend can skip
-        // counting the owner viewing their own share link.
-        const fcToken = localStorage.getItem('fc_token');
+        // credentials:'include' sends the session cookie when present so
+        // the backend can skip counting the owner viewing their own link.
         const res  = await fetch(
           'https://folio-craft-two.vercel.app/api/public/p/' +
           encodeURIComponent(shareId),
-          fcToken ? { headers: { Authorization: 'Bearer ' + fcToken } } : undefined);
+          { credentials: 'include',
+            headers: { 'X-FolioCraft-Client': 'web' } });
         let data = {};
         try { data = await res.json(); } catch { /* non-JSON */ }
         if (!res.ok || !data.success || !data.portfolio) {
