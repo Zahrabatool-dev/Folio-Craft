@@ -10,7 +10,7 @@ const CONTENT_FIELDS = [
   'portfolioName', 'fullname', 'title', 'bio', 'profile_base64',
   'location', 'email', 'phone', 'description', 'skills_summary',
   'skills', 'projects', 'experience', 'education',
-  'linkedin', 'github_social', 'instagram', 'selectedTemplate',
+  'linkedin', 'github_social', 'instagram', 'selectedTemplate', 'customization',
   'metaTitle', 'metaDescription',
 ];
 

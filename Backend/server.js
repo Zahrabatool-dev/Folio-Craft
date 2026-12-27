@@ -13,6 +13,8 @@ const publicRoutes    = require('./routes/public');
 const analyticsRoutes = require('./routes/analytics');
 const messagesRoutes  = require('./routes/messages');
 const uploadsRoutes   = require('./routes/uploads');
+const importRoutes    = require('./routes/import');
+const aiRoutes        = require('./routes/ai');
 const { getAllowedOrigins } = require('./utils/origins');
 
 const app = express();
@@ -58,7 +60,25 @@ const authLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in 15 minutes.' },
 });
 
+// Phase 3: imports call external APIs / parse PDFs, AI calls a paid-quota
+// model API - both get tighter per-IP limits than the general one.
+const importLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  validate: { xForwardedForHeader: false },
+  message: { error: 'Too many import requests. Please try again later.' },
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  validate: { xForwardedForHeader: false },
+  message: { error: 'Too many AI requests. Please try again in an hour.' },
+});
+
 app.use('/api/', generalLimiter);
+app.use('/api/import', importLimiter);
+app.use('/api/ai', aiLimiter);
 ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password',
  '/api/auth/reset-password', '/api/auth/change-password',
  '/api/auth/resend-verification'].forEach((path) => {
@@ -96,6 +116,10 @@ app.use('/api/public',    publicRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/messages',  messagesRoutes);
 app.use('/api/uploads',   uploadsRoutes);
+// Import/AI handlers themselves need no DB, but `protect` loads the user
+// from MongoDB, so they mount after the DB-ready middleware like the rest.
+app.use('/api/import',    importRoutes);
+app.use('/api/ai',        aiRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route ${req.method} ${req.path} not found.` });

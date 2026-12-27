@@ -18,6 +18,7 @@ const {
   buildSnapshot, shouldSnapshot, snapshotSummary, restoreFields,
   MAX_VERSIONS_PER_PORTFOLIO,
 } = require('../utils/snapshot');
+const { validateCustomization, normalizeCustomization } = require('../utils/customization');
 const logger = require('../config/logger');
 
 router.use(protect);
@@ -47,8 +48,24 @@ function safeImageValue(v) {
   return typeof v === 'string' && isAllowedImageValue(v) ? v : '';
 }
 
-function sanitize(body) {
+// Throws an error with .status 400 on invalid customization (bad hex color,
+// unknown font, non-boolean section) so create/update reject it consistently
+// instead of silently storing or dropping it. Partial customization objects
+// merge onto the portfolio's current values (defaults for a new portfolio).
+function sanitize(body, baseCustomization) {
   const out = {};
+  if (body && body.customization !== undefined) {
+    const verdict = validateCustomization(
+      body.customization,
+      normalizeCustomization(baseCustomization),
+    );
+    if (!verdict.ok) {
+      const err = new Error(verdict.error);
+      err.status = 400;
+      throw err;
+    }
+    out.customization = verdict.value;
+  }
   FIELDS.forEach((f) => { if (body && body[f] !== undefined) out[f] = body[f]; });
   ['linkedin', 'github_social', 'instagram'].forEach((f) => {
     if (out[f] !== undefined) out[f] = safeUrl(out[f]);
@@ -80,6 +97,7 @@ function sanitize(body) {
 }
 
 function handleErr(res, error, msg) {
+  if (error.status === 400) return res.status(400).json({ error: error.message });
   if (error.name === 'ValidationError') {
     const first = Object.values(error.errors || {})[0];
     return res.status(400).json({ error: first ? first.message : 'Invalid data.' });
@@ -144,11 +162,13 @@ router.post('/create', async (req, res) => {
       ? req.body.portfolioName.trim().slice(0, 100) : '';
     const count = await Portfolio.countDocuments({ user: req.user._id });
     if (count >= 50) return res.status(400).json({ error: 'Portfolio limit reached (50).' });
+    const fields = sanitize({ customization: req.body && req.body.customization });
     const portfolio = await Portfolio.create({
       user: req.user._id,
       portfolioName: name || 'My Portfolio ' + (count + 1),
       fullname: req.user.name,
       email: req.user.email,
+      ...(fields.customization ? { customization: fields.customization } : {}),
     });
     res.status(201).json({ success: true, message: 'New portfolio created!', portfolio });
   } catch (error) { handleErr(res, error, 'Something went wrong creating the portfolio.'); }
@@ -183,7 +203,7 @@ router.put('/', async (req, res) => {
   try {
     let portfolio = await Portfolio.findOne({ user: req.user._id }).sort({ updatedAt: -1 });
     if (!portfolio) portfolio = new Portfolio({ user: req.user._id });
-    Object.assign(portfolio, sanitize(req.body));
+    Object.assign(portfolio, sanitize(req.body, portfolio.customization));
     await portfolio.save();
     await snapshotPortfolio(portfolio, req.user._id, 'save');
     res.json({ success: true, message: 'Portfolio saved!', portfolio });
@@ -206,7 +226,7 @@ router.put('/:id', async (req, res) => {
   try {
     const portfolio = await findOwned(req, res);
     if (!portfolio) return;
-    Object.assign(portfolio, sanitize(req.body));
+    Object.assign(portfolio, sanitize(req.body, portfolio.customization));
     portfolio.metaTitle = `${portfolio.fullname || 'Portfolio'} | Portfolio`;
     portfolio.metaDescription = portfolio.bio || portfolio.description || '';
     await portfolio.save();
@@ -329,6 +349,7 @@ router.post('/:id/versions/:versionId/restore', async (req, res) => {
     if (!version) return res.status(404).json({ error: 'Version not found.' });
     await snapshotPortfolio(portfolio, req.user._id, 'pre-restore');
     Object.assign(portfolio, restoreFields(version.snapshot));
+    portfolio.customization = normalizeCustomization(portfolio.customization);
     await portfolio.save();
     const obj = portfolio.toObject();
     delete obj.views;

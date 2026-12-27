@@ -1,6 +1,7 @@
 
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const { FONT_FAMILIES, normalizeCustomization } = require('../utils/customization');
 
 // ── Skill Sub-Schema ──
 const skillSchema = new mongoose.Schema({
@@ -43,6 +44,33 @@ const viewSchema = new mongoose.Schema({
   // repeat views within 30 minutes. The raw IP is never stored, and this
   // hash is never exposed publicly (views are stripped in toPublicObject).
   visitorHash: { type: String }
+}, { _id: false });
+
+// ── Customization Sub-Schema (Phase 3) ──
+// accentColor: '' = template default, otherwise normalized #rrggbb.
+// Validation/sanitization lives in utils/customization.js; the enum and
+// match here are the last line of defence at the DB layer.
+const customizationSchema = new mongoose.Schema({
+  accentColor: {
+    type: String,
+    default: '',
+    validate: {
+      validator: (v) => v === '' || /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v),
+      message: 'accentColor must be a hex color like #7c3aed, or empty.',
+    },
+  },
+  fontFamily: { type: String, default: 'default', enum: FONT_FAMILIES },
+  sections: {
+    type: new mongoose.Schema({
+      about:      { type: Boolean, default: true },
+      skills:     { type: Boolean, default: true },
+      projects:   { type: Boolean, default: true },
+      experience: { type: Boolean, default: true },
+      education:  { type: Boolean, default: true },
+      contact:    { type: Boolean, default: true },
+    }, { _id: false }),
+    default: () => ({}),
+  },
 }, { _id: false });
 
 // ── Main Portfolio Schema ──
@@ -96,6 +124,9 @@ const portfolioSchema = new mongoose.Schema({
       'card-grid', 'cv-single', 'neumorphism', 'terminal'
     ]
   },
+
+  // ── Customization (Phase 3) ──
+  customization: { type: customizationSchema, default: () => ({}) },
 
   // ── Portfolio Settings ──
   portfolioName: {
@@ -156,6 +187,9 @@ portfolioSchema.methods.toPublicObject = function() {
   delete obj.customDomain;
   delete obj.isPublished;
   delete obj.__v;
+  // Always expose a complete, valid customization object, even for legacy
+  // documents saved before Phase 3.
+  obj.customization = normalizeCustomization(obj.customization);
   return obj;
 };
 
