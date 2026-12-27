@@ -198,6 +198,68 @@ if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
   user creates one (`POST /api/portfolio/create` or first wizard save via
   `PUT /api/portfolio`).
 
+## Phase 2 notes
+
+- **Cookie auth:** login/register/Google set two httpOnly cookies and no
+  token is ever returned in JSON or in a redirect URL. `fc_access`
+  (15 min JWT, `Path=/`) authenticates API calls; `fc_refresh` (30 day
+  JWT, `Path=/api/auth`) is rotated by `POST /api/auth/refresh`. Both are
+  `Secure; SameSite=None` because frontend and backend are cross-site.
+  Only the sha256 hash of each refresh token is stored
+  (`users.refreshSessions[]`); replaying an already-rotated refresh token
+  revokes **all** sessions and bumps `tokenVersion`. `POST /api/auth/logout`
+  revokes the presented session and clears both cookies. Change/reset
+  password and account deletion revoke everything (change-password then
+  issues fresh cookies). Cookie-authenticated mutations require the
+  `X-FolioCraft-Client: web` header (or an allowed `Origin`) as a CSRF
+  check; `Authorization: Bearer` still works for API clients/back-compat
+  only. `JWT_EXPIRES_IN` is no longer used. For local HTTP tests only,
+  `COOKIE_SECURE=false` drops the `Secure` attribute — never in production.
+- **Email verification:** new email/password registrations get a
+  verification email (`FRONTEND_URL/verify-email.html?token=…`, hashed
+  token, 24 h, single use; `GET /api/auth/verify-email`,
+  `POST /api/auth/resend-verification`). Publishing is blocked with
+  `403 {code:'EMAIL_NOT_VERIFIED'}` until verified. **Grandfather rule:**
+  pre-Phase-2 accounts (`verificationRequired` unset/false) and Google
+  accounts are treated as verified and can always publish. Sending is
+  fail-soft when `EMAIL_*` vars are missing.
+- **Username slugs:** `PUT /api/auth/username`, `GET
+  /api/auth/username-available?username=` (3–30 chars, lowercase
+  letters/numbers/hyphens, reserved words rejected). Share links prefer
+  `/p/<username>` (`shareUrl`, plus `slugUrl`/`shareId`); the unguessable
+  `/p/<shareId>` link keeps working. Public routes
+  (`/api/public/p|check|contact/:idOrSlug`) resolve shareId first, then
+  username → owner's latest published portfolio.
+- **Version history:** every portfolio save (`PUT`) and publish snapshots
+  content fields into `portfolioversions` (deduped, capped at 10,
+  fail-soft). `GET /api/portfolio/:id/versions`,
+  `POST /api/portfolio/:id/versions/:versionId/restore` (snapshots current
+  state first as `pre-restore`; restore never touches
+  `isPublished`/`shareId`/views).
+- **Image hosting:** `POST /api/uploads/image {image:<data URL>, kind?}`
+  uploads to Cloudinary (signed server-side, folder `foliocraft/<userId>`,
+  PNG/JPG/WebP/GIF, ≤2 MB) and returns `{url, publicId}`. Without
+  `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`
+  it returns `501 {code:'CLOUDINARY_NOT_CONFIGURED'}` and the frontend
+  falls back to base64. Portfolio image fields accept data URLs or our
+  Cloudinary URLs only; deleting a portfolio/account best-effort destroys
+  its hosted images.
+- **Tests:** `npm test` in `Backend/` runs `node --test tests/` — pure
+  unit tests (slug, cookies, CSRF, refresh rotation/reuse, Cloudinary
+  signing/URLs, snapshots, verification) with no DB or network needed.
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| POST | `/api/auth/refresh` | Rotate refresh cookie, new access cookie | cookie + CSRF header |
+| POST | `/api/auth/logout` | Revoke session, clear cookies | cookie + CSRF header |
+| GET | `/api/auth/verify-email?token=` | Verify email (single-use) | ❌ |
+| POST | `/api/auth/resend-verification` | Resend verification email | ✅ |
+| PUT | `/api/auth/username` | Set username slug | ✅ |
+| GET | `/api/auth/username-available?username=` | Slug availability | ✅ |
+| GET | `/api/portfolio/:id/versions` | Version history list | ✅ |
+| POST | `/api/portfolio/:id/versions/:versionId/restore` | Restore a version | ✅ |
+| POST | `/api/uploads/image` | Upload image to Cloudinary | ✅ |
+
 ---
 
 ## ❓ Common Problems & Fixes

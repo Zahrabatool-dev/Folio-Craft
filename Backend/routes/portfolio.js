@@ -1,10 +1,24 @@
 
+// routes/portfolio.js - Owner portfolio CRUD, publish, share links,
+// version history. All routes require login (cookie or Bearer).
+
 const express   = require('express');
 const router    = express.Router();
 const mongoose  = require('mongoose');
 const Portfolio = require('../models/Portfolio');
+const PortfolioVersion = require('../models/PortfolioVersion');
 const Message = require('../models/Message');
 const { protect } = require('../middleware/auth');
+const { needsVerification } = require('../utils/session');
+const { buildShareUrls } = require('../utils/share');
+const {
+  isAllowedImageValue, cloudinaryUrlsInPortfolio, destroyByUrl,
+} = require('../utils/cloudinary');
+const {
+  buildSnapshot, shouldSnapshot, snapshotSummary, restoreFields,
+  MAX_VERSIONS_PER_PORTFOLIO,
+} = require('../utils/snapshot');
+const logger = require('../config/logger');
 
 router.use(protect);
 
@@ -27,6 +41,12 @@ function safeUrl(v) {
   } catch { return ''; }
 }
 
+// Image fields accept a legacy data:image URL or a Cloudinary URL on our
+// own cloud (Phase 2 uploads); any other URL is rejected to ''.
+function safeImageValue(v) {
+  return typeof v === 'string' && isAllowedImageValue(v) ? v : '';
+}
+
 function sanitize(body) {
   const out = {};
   FIELDS.forEach((f) => { if (body && body[f] !== undefined) out[f] = body[f]; });
@@ -40,8 +60,7 @@ function sanitize(body) {
       tech: Array.isArray(p && p.tech) ? p.tech.slice(0, 20).map((t) => String(t).slice(0, 50)) : [],
       github: safeUrl(p && p.github),
       live: safeUrl(p && p.live),
-      image_base64: typeof (p && p.image_base64) === 'string' &&
-        /^data:image\/(png|jpe?g|webp|gif);base64,/.test(p.image_base64) ? p.image_base64 : '',
+      image_base64: safeImageValue(p && p.image_base64),
     })).filter((p) => p.title);
   }
   if (Array.isArray(out.skills)) {
@@ -54,9 +73,8 @@ function sanitize(body) {
   ['experience', 'education'].forEach((f) => {
     if (Array.isArray(out[f])) out[f] = out[f].slice(0, 30);
   });
-  if (typeof out.profile_base64 === 'string' && out.profile_base64 &&
-      !/^data:image\/(png|jpe?g|webp|gif);base64,/.test(out.profile_base64)) {
-    out.profile_base64 = '';
+  if (out.profile_base64 !== undefined) {
+    out.profile_base64 = safeImageValue(out.profile_base64);
   }
   return out;
 }
@@ -78,6 +96,36 @@ async function findOwned(req, res) {
   const portfolio = await Portfolio.findOne({ _id: req.params.id, user: req.user._id });
   if (!portfolio) res.status(404).json({ error: 'Portfolio not found.' });
   return portfolio;
+}
+
+// Snapshot the portfolio's current content into version history.
+// Fail-soft by design: a snapshot problem must never fail the save/publish
+// the user actually asked for. Dedupes against the latest version and
+// prunes to the newest MAX_VERSIONS_PER_PORTFOLIO.
+async function snapshotPortfolio(portfolio, ownerId, reason) {
+  try {
+    const snapshot = buildSnapshot(portfolio);
+    const latest = await PortfolioVersion.findOne({ portfolio: portfolio._id })
+      .sort({ createdAt: -1 }).select('snapshot').lean();
+    if (!shouldSnapshot(latest && latest.snapshot, snapshot)) return null;
+    const version = await PortfolioVersion.create({
+      portfolio: portfolio._id,
+      owner: ownerId,
+      snapshot,
+      reason,
+    });
+    const excess = await PortfolioVersion.find({ portfolio: portfolio._id })
+      .sort({ createdAt: -1 })
+      .skip(MAX_VERSIONS_PER_PORTFOLIO)
+      .select('_id').lean();
+    if (excess.length) {
+      await PortfolioVersion.deleteMany({ _id: { $in: excess.map((v) => v._id) } });
+    }
+    return version;
+  } catch (err) {
+    logger.warn('Portfolio snapshot failed: ' + err.message);
+    return null;
+  }
 }
 
 // GET /api/portfolio/all
@@ -115,8 +163,7 @@ router.get('/share-link', async (req, res) => {
     if (!portfolio) return res.status(400).json({ error: 'Publish a portfolio first.' });
     res.json({
       success: true,
-      shareUrl: `${FRONTEND_URL}/p/${portfolio.shareId}`,
-      shareId: portfolio.shareId,
+      ...buildShareUrls(FRONTEND_URL, portfolio, req.user.username),
     });
   } catch (error) { handleErr(res, error, 'Failed to get share link.'); }
 });
@@ -138,6 +185,7 @@ router.put('/', async (req, res) => {
     if (!portfolio) portfolio = new Portfolio({ user: req.user._id });
     Object.assign(portfolio, sanitize(req.body));
     await portfolio.save();
+    await snapshotPortfolio(portfolio, req.user._id, 'save');
     res.json({ success: true, message: 'Portfolio saved!', portfolio });
   } catch (error) { handleErr(res, error, 'Something went wrong saving the portfolio.'); }
 });
@@ -162,6 +210,7 @@ router.put('/:id', async (req, res) => {
     portfolio.metaTitle = `${portfolio.fullname || 'Portfolio'} | Portfolio`;
     portfolio.metaDescription = portfolio.bio || portfolio.description || '';
     await portfolio.save();
+    await snapshotPortfolio(portfolio, req.user._id, 'save');
     res.json({ success: true, message: 'Portfolio saved!', portfolio });
   } catch (error) { handleErr(res, error, 'Something went wrong saving the portfolio.'); }
 });
@@ -171,8 +220,12 @@ router.delete('/:id', async (req, res) => {
   try {
     const portfolio = await findOwned(req, res);
     if (!portfolio) return;
+    const imageUrls = cloudinaryUrlsInPortfolio(portfolio.toObject());
+    await PortfolioVersion.deleteMany({ portfolio: portfolio._id });
     await Message.deleteMany({ portfolio: portfolio._id });
     await Portfolio.findByIdAndDelete(portfolio._id);
+    // Best-effort hosted-image cleanup; never fail the delete over it.
+    await Promise.allSettled(imageUrls.map((url) => destroyByUrl(url)));
     res.json({ success: true, message: 'Portfolio deleted.' });
   } catch (error) { handleErr(res, error, 'Something went wrong deleting the portfolio.'); }
 });
@@ -182,6 +235,14 @@ router.post('/:id/publish', async (req, res) => {
   try {
     const portfolio = await findOwned(req, res);
     if (!portfolio) return;
+    // Phase 2 verification gate (grandfathered/Google users pass:
+    // verificationRequired is false for them).
+    if (needsVerification(req.user)) {
+      return res.status(403).json({
+        error: 'Please verify your email before publishing.',
+        code: 'EMAIL_NOT_VERIFIED',
+      });
+    }
     if (!portfolio.fullname) {
       return res.status(400).json({ error: 'Save your name before publishing.' });
     }
@@ -190,11 +251,11 @@ router.post('/:id/publish', async (req, res) => {
     }
     portfolio.isPublished = true;
     await portfolio.save();
+    await snapshotPortfolio(portfolio, req.user._id, 'publish');
     res.json({
       success: true,
       message: 'Portfolio published!',
-      shareUrl: `${FRONTEND_URL}/p/${portfolio.shareId}`,
-      shareId: portfolio.shareId,
+      ...buildShareUrls(FRONTEND_URL, portfolio, req.user.username),
     });
   } catch (error) { handleErr(res, error, 'Something went wrong publishing the portfolio.'); }
 });
@@ -222,10 +283,57 @@ router.get('/:id/share-link', async (req, res) => {
     }
     res.json({
       success: true,
-      shareUrl: `${FRONTEND_URL}/p/${portfolio.shareId}`,
-      shareId: portfolio.shareId,
+      ...buildShareUrls(FRONTEND_URL, portfolio, req.user.username),
     });
   } catch (error) { handleErr(res, error, 'Failed to get share link.'); }
+});
+
+// GET /api/portfolio/:id/versions - newest first, summaries only
+// (full snapshots can contain base64 images; never ship them in a list).
+router.get('/:id/versions', async (req, res) => {
+  try {
+    const portfolio = await findOwned(req, res);
+    if (!portfolio) return;
+    const versions = await PortfolioVersion.find({
+      portfolio: portfolio._id,
+      owner: req.user._id,
+    }).sort({ createdAt: -1 }).limit(MAX_VERSIONS_PER_PORTFOLIO).lean();
+    res.json({
+      success: true,
+      versions: versions.map((v) => ({
+        _id: v._id,
+        reason: v.reason,
+        createdAt: v.createdAt,
+        summary: snapshotSummary(v.snapshot),
+      })),
+    });
+  } catch (error) { handleErr(res, error, 'Failed to load version history.'); }
+});
+
+// POST /api/portfolio/:id/versions/:versionId/restore
+// Snapshots the current state first (reason 'pre-restore', so restore is
+// itself undoable), then applies the snapshot's content fields only -
+// isPublished/shareId/views/totalViews are untouched.
+router.post('/:id/versions/:versionId/restore', async (req, res) => {
+  try {
+    const portfolio = await findOwned(req, res);
+    if (!portfolio) return;
+    if (!mongoose.isValidObjectId(req.params.versionId)) {
+      return res.status(404).json({ error: 'Version not found.' });
+    }
+    const version = await PortfolioVersion.findOne({
+      _id: req.params.versionId,
+      portfolio: portfolio._id,
+      owner: req.user._id,
+    }).lean();
+    if (!version) return res.status(404).json({ error: 'Version not found.' });
+    await snapshotPortfolio(portfolio, req.user._id, 'pre-restore');
+    Object.assign(portfolio, restoreFields(version.snapshot));
+    await portfolio.save();
+    const obj = portfolio.toObject();
+    delete obj.views;
+    res.json({ success: true, message: 'Version restored!', portfolio: obj });
+  } catch (error) { handleErr(res, error, 'Failed to restore version.'); }
 });
 
 module.exports = router;

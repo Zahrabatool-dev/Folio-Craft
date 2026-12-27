@@ -12,6 +12,8 @@ const portfolioRoutes = require('./routes/portfolio');
 const publicRoutes    = require('./routes/public');
 const analyticsRoutes = require('./routes/analytics');
 const messagesRoutes  = require('./routes/messages');
+const uploadsRoutes   = require('./routes/uploads');
+const { getAllowedOrigins } = require('./utils/origins');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -24,14 +26,9 @@ app.set('trust proxy', 1);
 app.use(helmet());
 
 // Exact origins only. A wildcard *.vercel.app rule would let ANY Vercel
-// deployment make credentialed calls to this API.
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  'https://folio-craft-6frg.vercel.app',
-  'http://localhost:3000',
-  'http://localhost:5500',
-  'http://127.0.0.1:5500',
-].filter(Boolean);
+// deployment make credentialed calls to this API. Shared with the CSRF
+// Origin check via utils/origins.js so the lists cannot drift.
+const allowedOrigins = getAllowedOrigins();
 
 app.use(cors({
   origin(origin, cb) {
@@ -40,7 +37,9 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  // X-FolioCraft-Client is the CSRF header required on cookie-authenticated
+  // mutations (see utils/csrf.js); it must be allowed through preflight.
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-FolioCraft-Client'],
   optionsSuccessStatus: 204,
 }));
 
@@ -61,7 +60,8 @@ const authLimiter = rateLimit({
 
 app.use('/api/', generalLimiter);
 ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password',
- '/api/auth/reset-password', '/api/auth/change-password'].forEach((path) => {
+ '/api/auth/reset-password', '/api/auth/change-password',
+ '/api/auth/resend-verification'].forEach((path) => {
   app.use(path, authLimiter);
 });
 
@@ -95,6 +95,7 @@ app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/public',    publicRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/messages',  messagesRoutes);
+app.use('/api/uploads',   uploadsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route ${req.method} ${req.path} not found.` });

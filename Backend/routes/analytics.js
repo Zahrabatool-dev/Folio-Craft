@@ -91,8 +91,10 @@ router.get('/overview', async (req, res) => {
         isPublished:     portfolios.some((p) => p.isPublished),
         shareUrl:        (() => {
           const pub = portfolios.find((p) => p.isPublished);
+          if (!pub) return null;
           const base = (process.env.FRONTEND_URL || 'https://folio-craft-6frg.vercel.app').replace(/\/$/, '');
-          return pub ? `${base}/p/${pub.shareId}` : null;
+          const { buildShareUrls } = require('../utils/share');
+          return buildShareUrls(base, pub, req.user.username).shareUrl;
         })()
       }
     });

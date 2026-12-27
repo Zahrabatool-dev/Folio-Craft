@@ -9,20 +9,40 @@ const Portfolio = require('../models/Portfolio');
 const Message   = require('../models/Message');
 const User      = require('../models/User');
 const { sendContactNotificationEmail } = require('../config/email');
+const { parseCookies, ACCESS_COOKIE } = require('../utils/cookies');
 const logger = require('../config/logger');
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const isStr = (v) => typeof v === 'string';
 
-// GET /api/public/p/:shareId - Share link se portfolio dekho
-router.get('/p/:shareId', async (req, res) => {
-  try {
-    const { shareId } = req.params;
+// Resolve /p/:idOrSlug: an exact shareId match wins first (unguessable
+// links keep working forever); otherwise treat the segment as a username
+// and serve that owner's most recently updated published portfolio.
+// Returns { portfolio, username } or { portfolio: null }.
+async function resolvePublished(idOrSlug, select) {
+  if (!isStr(idOrSlug) || !idOrSlug) return { portfolio: null, username: null };
+  const byShareId = await Portfolio.findOne({ shareId: idOrSlug, isPublished: true })
+    .select(select);
+  if (byShareId) {
+    const owner = await User.findById(byShareId.user).select('username').lean()
+      .catch(() => null);
+    return { portfolio: byShareId, username: (owner && owner.username) || null };
+  }
+  const owner = await User.findOne({ username: idOrSlug.toLowerCase() })
+    .select('_id username').lean();
+  if (!owner) return { portfolio: null, username: null };
+  const portfolio = await Portfolio.findOne({ user: owner._id, isPublished: true })
+    .select(select)
+    .sort({ updatedAt: -1 });
+  return { portfolio: portfolio || null, username: owner.username || null };
+}
 
-    const portfolio = await Portfolio.findOne({
-      shareId,
-      isPublished: true    // Sirf published portfolios
-    }).select('-views');   // Analytics/private data hide (toPublicObject strips user)
+// GET /api/public/p/:idOrSlug - Share link se portfolio dekho
+router.get('/p/:idOrSlug', async (req, res) => {
+  try {
+    const { portfolio, username } = await resolvePublished(
+      req.params.idOrSlug, '-views' // Analytics/private data hide (toPublicObject strips user)
+    );
 
     if (!portfolio) {
       return res.status(404).json({
@@ -36,6 +56,7 @@ router.get('/p/:shareId', async (req, res) => {
 
     res.json({
       success: true,
+      username,
       portfolio: portfolio.toPublicObject()
     });
 
@@ -45,13 +66,12 @@ router.get('/p/:shareId', async (req, res) => {
   }
 });
 
-// GET /api/public/check/:shareId - Check karo portfolio exist karta hai
-router.get('/check/:shareId', async (req, res) => {
+// GET /api/public/check/:idOrSlug - Check karo portfolio exist karta hai
+router.get('/check/:idOrSlug', async (req, res) => {
   try {
-    const portfolio = await Portfolio.findOne({
-      shareId: req.params.shareId,
-      isPublished: true
-    }).select('fullname title shareId');
+    const { portfolio, username } = await resolvePublished(
+      req.params.idOrSlug, 'fullname title shareId user'
+    );
 
     if (!portfolio) {
       return res.json({ exists: false });
@@ -60,7 +80,9 @@ router.get('/check/:shareId', async (req, res) => {
     res.json({
       exists: true,
       name: portfolio.fullname,
-      title: portfolio.title
+      title: portfolio.title,
+      shareId: portfolio.shareId,
+      username
     });
 
   } catch (error) {
@@ -68,7 +90,7 @@ router.get('/check/:shareId', async (req, res) => {
   }
 });
 
-// POST /api/public/contact/:shareId - Visitor message to the portfolio owner
+// POST /api/public/contact/:idOrSlug - Visitor message to the portfolio owner
 // Note: express-rate-limit uses in-memory storage, so on serverless each
 // warm instance counts separately - this slows abuse down, it is not a
 // hard global cap.
@@ -79,7 +101,7 @@ const contactLimiter = rateLimit({
   message: { error: 'Too many messages. Please try again later.' },
 });
 
-router.post('/contact/:shareId', contactLimiter, async (req, res) => {
+router.post('/contact/:idOrSlug', contactLimiter, async (req, res) => {
   try {
     const { name, email, message, website } = req.body || {};
 
@@ -105,10 +127,9 @@ router.post('/contact/:shareId', contactLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Message must be 1-2000 characters.' });
     }
 
-    const portfolio = await Portfolio.findOne({
-      shareId: req.params.shareId,
-      isPublished: true,
-    }).select('_id user portfolioName fullname');
+    const { portfolio } = await resolvePublished(
+      req.params.idOrSlug, '_id user portfolioName fullname'
+    );
     if (!portfolio) {
       return res.status(404).json({ error: 'Portfolio not found or not published.' });
     }
@@ -164,12 +185,21 @@ async function recordView(portfolio, req) {
 
   // Owner viewing their own portfolio doesn't count. An invalid/expired
   // token just means "treat as a normal visitor" - never error here.
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ') && process.env.JWT_SECRET) {
-    try {
-      const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
-      if (decoded && String(decoded.id) === String(portfolio.user)) return;
-    } catch { /* invalid token = visitor */ }
+  // Phase 2: the owner is recognised via the fc_access cookie as well as
+  // a legacy Bearer token.
+  if (process.env.JWT_SECRET) {
+    const authHeader = req.headers.authorization;
+    const candidates = [
+      parseCookies(req.headers.cookie)[ACCESS_COOKIE],
+      authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null,
+    ].filter(Boolean);
+    for (const token of candidates) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        if (decoded && decoded.type !== 'refresh' &&
+            String(decoded.id) === String(portfolio.user)) return;
+      } catch { /* invalid token = visitor */ }
+    }
   }
 
   // User agent se device detect karo

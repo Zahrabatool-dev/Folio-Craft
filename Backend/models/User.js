@@ -27,15 +27,55 @@ const userSchema = new mongoose.Schema({
     select: false
   },
   
+  // ── Username slug (/p/<username>) ──
+  // No default: the sparse unique index must skip users who never set one
+  // (a stored null would be indexed and collide). Validation lives in
+  // utils/slug.js and is enforced by PUT /api/auth/username.
+  username: {
+    type: String,
+    unique: true,
+    sparse: true,
+    lowercase: true,
+    trim: true,
+    minlength: 3,
+    maxlength: 30
+  },
+
   // ── Account Status ──
   isVerified: {
     type: Boolean,
     default: false
   },
 
+  // True only for email/password accounts registered after Phase 2.
+  // Grandfather rule: undefined/false (pre-Phase-2 and Google accounts)
+  // means "treated as verified" - publishing is never blocked for them.
+  verificationRequired: {
+    type: Boolean,
+    default: false
+  },
+
+  // sha256 hash of the emailed token (raw token is never stored)
   verificationToken: String,
+  verificationTokenExpires: Date,
   resetPasswordToken: String,
   resetPasswordExpires: Date,
+
+  // ── Refresh sessions (Phase 2 cookie auth) ──
+  // One entry per logged-in browser/device. Only the sha256 hash of each
+  // refresh token is stored. select:false so it never leaks by accident;
+  // code that issues/rotates/revokes sessions must select('+refreshSessions').
+  refreshSessions: {
+    type: [{
+      jti: String,
+      tokenHash: String,
+      createdAt: Date,
+      lastUsedAt: Date,
+      expiresAt: Date
+    }],
+    select: false,
+    default: []
+  },
 
   // ── Analytics ──
   totalViews: {
@@ -88,8 +128,14 @@ userSchema.methods.toSafeObject = function() {
   const obj = this.toObject();
   delete obj.password;
   delete obj.verificationToken;
+  delete obj.verificationTokenExpires;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpires;
+  delete obj.refreshSessions;
+  // Always present for the frontend, even on pre-Phase-2 documents.
+  obj.username = obj.username || null;
+  obj.isVerified = Boolean(obj.isVerified);
+  obj.verificationRequired = Boolean(obj.verificationRequired);
   return obj;
 };
 
