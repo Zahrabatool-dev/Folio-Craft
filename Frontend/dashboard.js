@@ -115,10 +115,13 @@ function formatDateTime(dateStr) {
     day:   'numeric',
     year:  'numeric'
   });
+  // User's local timezone (browser default) with its short name, e.g.
+  // "Dec 27, 2026, 03:22 PM PKT" — version history + updated stamps.
   const timeFormatted = d.toLocaleTimeString('en-US', {
     hour:   '2-digit',
     minute: '2-digit',
-    hour12: true
+    hour12: true,
+    timeZoneName: 'short'
   });
   return `${dateFormatted}, ${timeFormatted}`;
 }

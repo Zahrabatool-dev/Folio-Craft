@@ -354,6 +354,37 @@ function loginWithGoogle() {
   sessionStorage.setItem('fc_google_pending', '1');
   window.location.href = API_URL + '/auth/google';
 }
+
+// ── Phase 3: import + AI helpers ──
+// All go through apiFetch, so cookie auth + X-FolioCraft-Client CSRF
+// header + refresh-on-401 apply exactly like every other call.
+// importGithub(username) -> {username, projects:[{title,description,
+//   tech[],github,live,stars,language,updatedAt}]}
+// importResume(filename, dataBase64) -> {fields:{...}, warnings[]}
+//   (422 for scanned/image-only PDFs; err.status/err.code preserved)
+// aiImprove({kind:'bio'|'project', text, title?, length?}) -> {text}
+//   (501 with err.code 'AI_NOT_CONFIGURED' when no AI key is set)
+async function importGithub(username) {
+  return apiFetch('/import/github', {
+    method: 'POST',
+    body: JSON.stringify({ username })
+  });
+}
+
+async function importResume(filename, dataBase64) {
+  return apiFetch('/import/resume', {
+    method: 'POST',
+    body: JSON.stringify({ filename, dataBase64 })
+  });
+}
+
+async function aiImprove(payload) {
+  return apiFetch('/ai/improve', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
 // ── Export ──
 window.FolioAPI = {
   // Auth
@@ -388,6 +419,11 @@ window.FolioAPI = {
 
   // Analytics
   getAnalytics,
+
+  // Phase 3 import + AI
+  importGithub,
+  importResume,
+  aiImprove,
 
   // Public
   getPublicPortfolio,

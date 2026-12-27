@@ -1,107 +1,65 @@
-# FolioCraft - Portfolio Builder Web Application
+# FolioCraft — Portfolio Builder
 
-🔗 **Live Demo:** [https://folio-craft-6frg.vercel.app](https://folio-craft-6frg.vercel.app)
+🔗 **Live:** https://folio-craft-6frg.vercel.app · **API:** https://folio-craft-two.vercel.app
 
-A full-stack web application that allows users to build, customize, and deploy professional portfolio websites in minutes - no coding required.
+Full-stack portfolio builder: build a portfolio in a 5-step wizard, publish it
+to a shareable link, and export it as a standalone ZIP. Originally a final-year
+project; since then it has been audited, security-fixed and extended in three
+improvement phases (see the phase reports).
 
-##  Features
+## Features
 
--  **10 Unique Templates** - Modern Dark, Minimal White, Cyber Neon, Creative Gradient, Split Layout, Corporate, CV Single, Neumorphism, Card Grid, Terminal
--  **5-Step Guided Wizard** - Personal info, skills, projects, experience, social links
--  **Authentication** - Email/Password + Google OAuth login
--  **Cloud Save** - MongoDB Atlas integration, access portfolios from any device
--  **Analytics Dashboard** - Track views, device breakdown, traffic sources with Chart.js
--  **Share Links** - Unique shareable URL for each portfolio
--  **QR Code Generator** - Instant portfolio sharing
--  **Export Options** - Download as standalone ZIP or PDF
--  **Unlimited Portfolios** - Create multiple portfolios per account
+- **10 templates** with live previews in the gallery (`templates.html`)
+  and in the wizard's template step (using your entered details, with
+  sample content filling gaps), plus "Use this template" preselection
+- **5-step wizard** with autosave indicator, drag-drop / keyboard reorder of
+  skills and projects
+- **Import:** GitHub username → select public repos as projects;
+  resume PDF → parsed fields for review before applying (file never stored)
+- **AI writing help** (optional; set any one of `GEMINI_API_KEY`,
+  `GROQ_API_KEY` or `OPENROUTER_API_KEY` on the backend — priority
+  Gemini → Groq → OpenRouter with fallback on rate limits):
+  "Improve with AI" for bio and project descriptions, always review-first
+- **Customization:** accent color, font choice, section visibility toggles —
+  applied across all 10 templates, preview and ZIP export
+- **Auth:** email/password + Google OAuth (manual OAuth2 flow), httpOnly
+  cookie sessions with refresh rotation, email verification (required to
+  publish), password reset
+- **Publishing:** share links, custom username link (`/p/<username>`),
+  unpublish, version history with restore
+- **Contact inbox:** visitor messages from published portfolios land in the
+  dashboard with an unread badge and email notification
+- **Analytics:** views with bot/owner/repeat-visit dedupe, device breakdown
+- **QR codes** generated locally in the browser, with preview modal
+- **Export:** standalone ZIP; Print / Save PDF from the preview page
+  (browser print dialog)
+- **Images:** Cloudinary hosting when configured, base64 fallback otherwise
+- Multiple portfolios per account (safety cap 50)
 
-##  Tech Stack
+## Tech stack
 
-**Frontend:** HTML5, CSS3, JavaScript (ES6+)
-**Backend:** Node.js, Express.js, MongoDB, JWT, Passport.js (Google OAuth)
-**Libraries:** Chart.js, JSZip, html2canvas, jsPDF
-**Deployment:** Vercel (CI/CD via GitHub)
+- **Frontend:** HTML, CSS, vanilla JavaScript (no framework)
+- **Backend:** Node.js, Express, MongoDB (Mongoose)
+- **Deployment:** Vercel (frontend + backend projects from this one repo),
+  GitHub Actions CI (backend tests + JS syntax checks)
 
-##  Project Structure
-foliocraft-frontend/
+## Structure
 
-├── index.html          # Landing page
-
-├── dashboard.html          # Analytics dashboard
-
-├── wizard.html          # Portfolio creation wizard
-
-├── preview.html          # Live preview + export
-
-├── templates/          # 10 portfolio templates
-
-└── api.js              # Backend API integration
-
-##  Setup
-
-```bash
-git clone <repo-url>
-cd foliocraft-frontend
-# Open index.html with Live Server
 ```
-##  Related Repository
-
-Backend API: [foliocraft-backend](https://folio-craft-two.vercel.app)
-# FolioCraft Backend - REST API
-
- **Live API:** [https://folio-craft-two.vercel.app](https://folio-craft-two.vercel.app)
-
-RESTful API powering the FolioCraft portfolio builder application, handling authentication, portfolio CRUD operations, analytics, and public portfolio sharing.
-
-##  Tech Stack
-
-- **Runtime:** Node.js (v18.x)
-- **Framework:** Express.js
-- **Database:** MongoDB Atlas (via Mongoose)
-- **Authentication:** JWT + Google OAuth (Passport.js)
-- **Email:** Nodemailer (Gmail SMTP)
-- **Security:** Helmet, express-rate-limit, bcryptjs
-
-##  API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|--------------|
-| POST | `/api/auth/register` | User registration |
-| POST | `/api/auth/login` | User login |
-| GET | `/api/auth/google` | Google OAuth login |
-| POST | `/api/auth/forgot-password` | Password reset request |
-| GET | `/api/portfolio/all` | Get all user portfolios |
-| POST | `/api/portfolio/create` | Create new portfolio |
-| PUT | `/api/portfolio/:id` | Update portfolio |
-| POST | `/api/portfolio/:id/publish` | Publish portfolio |
-| GET | `/api/public/p/:shareId` | View published portfolio |
-| GET | `/api/analytics/overview` | Get analytics data |
-
-##  Environment Variables
-
-```env
-MONGODB_URI=
-JWT_SECRET=
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-EMAIL_USER=
-EMAIL_PASS=
-FRONTEND_URL=
-APP_BASE_URL=
+Frontend/   landing, gallery, wizard, preview, dashboard, 10 templates
+Backend/    Express API: auth, portfolio, public, analytics, messages,
+            uploads, import (GitHub/resume), AI improve
+.github/    CI workflow
 ```
 
-##  Setup
+## Notes / honest limitations
 
-```bash
-npm install
-cp .env.example .env  # fill in your values
-npm run dev
-```
-
-##  Related Repository
-
-Frontend: [foliocraft-frontend](https://folio-craft-6frg.vercel.app)
-
-
-
+- Share-page social preview tags are set client-side; crawlers that don't run
+  JavaScript see the static fallback tags (true per-portfolio OG cards would
+  need server-side rendering).
+- Resume parsing is heuristic — always review imported fields; scanned
+  (image-only) PDFs have no text layer and cannot be imported.
+- AI help needs a Gemini, Groq or OpenRouter API key configured on the
+  backend; without one the button explains that AI is not configured yet.
+  Free-tier limits and data policies differ per provider (see the Phase 3
+  report).

@@ -3,7 +3,20 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Portfolio</title>
+  <title>Portfolio | FolioCraft</title>
+  <!-- Static fallback meta for crawlers/link previews. The script below
+       updates these from the fetched portfolio, but note: most social
+       crawlers do NOT run JavaScript, so they only ever see these static
+       fallbacks. True per-portfolio previews need server-side rendering
+       of this head (future backend work). -->
+  <meta name="description" content="View this portfolio, built with FolioCraft."/>
+  <meta property="og:type" content="profile"/>
+  <meta property="og:site_name" content="FolioCraft"/>
+  <meta property="og:title" content="Portfolio | FolioCraft"/>
+  <meta property="og:description" content="View this portfolio, built with FolioCraft."/>
+  <meta name="twitter:card" content="summary"/>
+  <meta name="twitter:title" content="Portfolio | FolioCraft"/>
+  <meta name="twitter:description" content="View this portfolio, built with FolioCraft."/>
   <style>
   :root {
     --bg:        #0b0f1a;
@@ -153,9 +166,61 @@
         return;
       }
 
-      if (portfolio.fullname) {
-        document.title = portfolio.fullname + ' | Portfolio';
-      }
+      // ── SEO / social meta (dynamic, JS-capable clients + browser tab) ──
+      // Crawlers that don't run JS keep the static fallback meta above;
+      // see the comment in <head>. Values are set via setAttribute /
+      // textContent only, never innerHTML, so portfolio text can't inject.
+      (function applySeoMeta() {
+        const name  = String(portfolio.fullname || '').trim();
+        const role  = String(portfolio.title || '').trim();
+        const bio   = String(portfolio.bio || portfolio.description || '')
+          .trim().replace(/\s+/g, ' ').slice(0, 200);
+        const pageTitle = name
+          ? name + (role ? ' — ' + role : '') + ' | FolioCraft'
+          : 'Portfolio | FolioCraft';
+        const desc = bio || (name
+          ? 'Portfolio of ' + name + (role ? ', ' + role : '') +
+            ' — built with FolioCraft.'
+          : 'View this portfolio, built with FolioCraft.');
+        const canonical = window.location.origin + '/p/' +
+          encodeURIComponent(shareId);
+        // Profile image only when it is a hosted https URL (base64 data
+        // URLs and http links are useless/unsafe for og:image).
+        const img = (typeof portfolio.profile_base64 === 'string' &&
+          /^https:\/\//i.test(portfolio.profile_base64.trim()))
+          ? portfolio.profile_base64.trim() : '';
+
+        document.title = pageTitle;
+        const setMeta = (selector, attr, value) => {
+          let el = document.head.querySelector(selector);
+          if (!el) {
+            el = document.createElement('meta');
+            const m = selector.match(/\[(\w+)(?::\w+)?="([^"]+)"\]/);
+            if (m) el.setAttribute(m[1], m[2]);
+            document.head.appendChild(el);
+          }
+          el.setAttribute(attr, value);
+        };
+        setMeta('meta[name="description"]', 'content', desc);
+        setMeta('meta[property="og:title"]', 'content', pageTitle);
+        setMeta('meta[property="og:description"]', 'content', desc);
+        setMeta('meta[property="og:url"]', 'content', canonical);
+        setMeta('meta[name="twitter:title"]', 'content', pageTitle);
+        setMeta('meta[name="twitter:description"]', 'content', desc);
+        if (img) {
+          setMeta('meta[property="og:image"]', 'content', img);
+          setMeta('meta[name="twitter:image"]', 'content', img);
+          setMeta('meta[name="twitter:card"]', 'content',
+            'summary_large_image');
+        }
+        let link = document.head.querySelector('link[rel="canonical"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.setAttribute('rel', 'canonical');
+          document.head.appendChild(link);
+        }
+        link.setAttribute('href', canonical);
+      })();
 
       const template = TEMPLATES.includes(portfolio.selectedTemplate)
         ? portfolio.selectedTemplate : 'modern-dark';

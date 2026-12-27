@@ -26,7 +26,7 @@
     try { await window.FolioAPI.loadPortfolioById(selectedId); }
     catch (e) { console.warn('Could not refresh portfolio from server:', e.message); }
   }
-  const raw = localStorage.getItem('portfolioData');
+  let raw = localStorage.getItem('portfolioData');
 
   if (!raw) {
     showNote('No portfolio data found. Please complete the wizard first.', 'error');
@@ -40,6 +40,14 @@
     showNote(' Corrupted data. Please redo the wizard.', 'error');
     disableDownload('Invalid data');
     return;
+  }
+
+  /* Phase 3 customization: normalize once so the same validated
+     accent/font/sections reach the iframe (via raw, set before src below,
+     and the postMessage payload) and the ZIP export (bakeDataIntoScript). */
+  if (D && typeof D === 'object' && D.customization != null) {
+    D.customization = normalizeCustomization(D.customization);
+    raw = JSON.stringify(D);
   }
 
   /* ─── Resolve key fields ─── */
@@ -269,8 +277,29 @@
 
   /* Utilities */
 
+  /* Phase 3: validate customization against the contract. Templates apply
+     it from the baked portfolioData, so the standalone ZIP shows the same
+     accent/font/section visibility as the preview. */
+  function normalizeCustomization(c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) c = {};
+    const fonts = ['default', 'inter', 'poppins', 'roboto', 'montserrat', 'playfair', 'jetbrains-mono'];
+    const secs = (c.sections && typeof c.sections === 'object' && !Array.isArray(c.sections)) ? c.sections : {};
+    const sections = {};
+    ['about', 'skills', 'projects', 'experience', 'education', 'contact'].forEach(k => {
+      sections[k] = secs[k] !== false;
+    });
+    return {
+      accentColor: (typeof c.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.accentColor)) ? c.accentColor : '',
+      fontFamily: fonts.includes(c.fontFamily) ? c.fontFamily : 'default',
+      sections
+    };
+  }
+
   function bakeDataIntoScript(originalJs, data) {
-    const json = JSON.stringify(data)
+    const payload = (data && typeof data === 'object' && data.customization != null)
+      ? Object.assign({}, data, { customization: normalizeCustomization(data.customization) })
+      : data;
+    const json = JSON.stringify(payload)
       .replace(/<\/script>/gi, '<\\/script>')
       .replace(/<!--/g, '<\\!--');
 

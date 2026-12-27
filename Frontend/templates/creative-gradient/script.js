@@ -48,6 +48,21 @@
     d.education = arr(d.education).map(function (e) {
       return { degree: str(e.degree), institute: str(e.institute), field: str(e.field) };
     });
+    // Phase 3: validate customization (accent/font/sections) if present.
+    if (d.customization != null) {
+      var c = (typeof d.customization === 'object' && !Array.isArray(d.customization)) ? d.customization : {};
+      var fonts = ['default', 'inter', 'poppins', 'roboto', 'montserrat', 'playfair', 'jetbrains-mono'];
+      var secs = (c.sections && typeof c.sections === 'object' && !Array.isArray(c.sections)) ? c.sections : {};
+      var normSecs = {};
+      ['about', 'skills', 'projects', 'experience', 'education', 'contact'].forEach(function (k) {
+        normSecs[k] = secs[k] !== false;
+      });
+      d.customization = {
+        accentColor: (typeof c.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.accentColor)) ? c.accentColor : '',
+        fontFamily: fonts.indexOf(c.fontFamily) >= 0 ? c.fontFamily : 'default',
+        sections: normSecs
+      };
+    }
     return d;
   };
   try {
@@ -676,5 +691,162 @@
   }, true);
   document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
     a.rel = 'noopener noreferrer';
+  });
+})();
+
+/* FolioCraft Phase 3: customization (accent / font / section visibility).
+   Contract: portfolioData.customization = { accentColor: '#rrggbb' | '',
+   fontFamily: 'default'|'inter'|'poppins'|'roboto'|'montserrat'|'playfair'|
+   'jetbrains-mono', sections: { about, skills, projects, experience,
+   education, contact } } (booleans, all default true).
+   Duplicated in every template (config differs) so the ZIP export, which
+   inlines this script, stays standalone. Empty/default customization leaves
+   the template's original appearance untouched. */
+(function () {
+  var FC_CFG = {"accentVars": ["--g1"], "derived": [["--g5", "shade", 0.8], ["--grad-text", "css", "linear-gradient(90deg,{a},var(--g2),var(--g3))"]], "fontVars": ["--ff-display", "--ff-body"], "sections": {"about": ["#about"], "skills": ["#skills"], "projects": ["#projects"], "experience": ["#experience"], "education": ["#education"], "contact": ["#contact"]}, "merged": null, "anchors": {}};
+  var FC_FONTS = {
+    'inter':          { g: 'Inter:wght@400;500;600;700',          stack: "'Inter', 'Helvetica Neue', Arial, sans-serif" },
+    'poppins':        { g: 'Poppins:wght@400;500;600;700',        stack: "'Poppins', 'Helvetica Neue', Arial, sans-serif" },
+    'roboto':         { g: 'Roboto:wght@400;500;700',             stack: "'Roboto', 'Helvetica Neue', Arial, sans-serif" },
+    'montserrat':     { g: 'Montserrat:wght@400;500;600;700',     stack: "'Montserrat', 'Helvetica Neue', Arial, sans-serif" },
+    'playfair':       { g: 'Playfair+Display:wght@400;500;600;700', stack: "'Playfair Display', Georgia, serif" },
+    'jetbrains-mono': { g: 'JetBrains+Mono:wght@400;500;700',     stack: "'JetBrains Mono', 'Courier New', monospace" }
+  };
+  var FC_SECTION_KEYS = ['about', 'skills', 'projects', 'experience', 'education', 'contact'];
+
+  function fcNorm(c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) c = {};
+    var secs = (c.sections && typeof c.sections === 'object' && !Array.isArray(c.sections)) ? c.sections : {};
+    var out = {
+      accentColor: (typeof c.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.accentColor)) ? c.accentColor : '',
+      fontFamily: FC_FONTS[c.fontFamily] ? c.fontFamily : 'default',
+      sections: {}
+    };
+    FC_SECTION_KEYS.forEach(function (k) { out.sections[k] = secs[k] !== false; });
+    return out;
+  }
+  window.__fcNormalizeCustomization = fcNorm;
+
+  function fcRgb(hex) {
+    return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  }
+  function fcRgba(hex, a) { var v = fcRgb(hex); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; }
+  function fcShade(hex, f) {
+    var v = fcRgb(hex).map(function (n) {
+      var x = f < 1 ? n * f : n + (255 - n) * (f - 1);
+      return Math.max(0, Math.min(255, Math.round(x)));
+    });
+    return '#' + v.map(function (n) { return ('0' + n.toString(16)).slice(-2); }).join('');
+  }
+  function fcDerived(spec, accent) {
+    if (spec[1] === 'alpha') return fcRgba(accent, spec[2]);
+    if (spec[1] === 'shade') return fcShade(accent, spec[2]);
+    return String(spec[2])
+      .replace(/\{rgba:([\d.]+)\}/g, function (_, a) { return fcRgba(accent, a); })
+      .replace(/\{a\}/g, accent);
+  }
+
+  var fcHidden = [];
+  function fcHide(el) {
+    if (el && fcHidden.indexOf(el) < 0) { fcHidden.push(el); el.style.display = 'none'; }
+  }
+  /* Selector form '#id@.closest-class' hides the merged column wrapping #id. */
+  function fcResolve(sel) {
+    var parts = sel.split('@');
+    var els = Array.prototype.slice.call(document.querySelectorAll(parts[0]));
+    if (parts[1]) {
+      els = els.map(function (el) { return el.closest ? el.closest(parts[1]) : null; })
+               .filter(function (el) { return !!el; });
+    }
+    return els;
+  }
+
+  function fcApply(rawCustomization) {
+    var c = fcNorm(rawCustomization);
+    var root = document.documentElement;
+
+    fcHidden.forEach(function (el) { el.style.display = ''; });
+    fcHidden = [];
+
+    /* Accent: override this template's primary accent variable(s). */
+    var accentVarNames = FC_CFG.accentVars.concat(FC_CFG.derived.map(function (d) { return d[0]; }));
+    if (c.accentColor) {
+      FC_CFG.accentVars.forEach(function (v) { root.style.setProperty(v, c.accentColor); });
+      FC_CFG.derived.forEach(function (d) { root.style.setProperty(d[0], fcDerived(d, c.accentColor)); });
+      root.style.setProperty('--fc-accent', c.accentColor);
+    } else {
+      accentVarNames.concat(['--fc-accent']).forEach(function (v) { root.style.removeProperty(v); });
+    }
+
+    /* Font: load the Google Font only for a non-default choice, then apply
+       via --fc-font (body/headings/controls) and the template's own font
+       variables where it has them. Default leaves every font untouched. */
+    var font = FC_FONTS[c.fontFamily];
+    var link = document.getElementById('fc-custom-font-link');
+    var styleEl = document.getElementById('fc-custom-font-style');
+    if (font) {
+      if (!link) {
+        link = document.createElement('link');
+        link.id = 'fc-custom-font-link';
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+      }
+      link.href = 'https://fonts.googleapis.com/css2?family=' + font.g + '&display=swap';
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'fc-custom-font-style';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = 'body,h1,h2,h3,h4,h5,h6,button,input,textarea,select' +
+        '{font-family:var(--fc-font)!important}';
+      root.style.setProperty('--fc-font', font.stack);
+      FC_CFG.fontVars.forEach(function (v) { root.style.setProperty(v, font.stack); });
+    } else {
+      if (link) link.remove();
+      if (styleEl) styleEl.remove();
+      root.style.removeProperty('--fc-font');
+      FC_CFG.fontVars.forEach(function (v) { root.style.removeProperty(v); });
+    }
+
+    /* Sections: hide the section block(s) and every in-page link to them
+       (nav, mobile menu, hero CTAs) so no dead anchors remain. */
+    var anchors = {};
+    FC_SECTION_KEYS.forEach(function (key) {
+      if (c.sections[key] !== false) return;
+      (FC_CFG.sections[key] || []).forEach(function (sel) {
+        fcResolve(sel).forEach(fcHide);
+        if (sel.charAt(0) === '#' && sel.indexOf('@') < 0) anchors[sel.slice(1)] = true;
+      });
+      (FC_CFG.anchors[key] || []).forEach(function (id) { anchors[id] = true; });
+    });
+    /* Merged experience+education block: only hide the whole section (and
+       its nav link) when both halves are off; one half off hides its
+       column and the section/link stay valid for the other half. */
+    if (FC_CFG.merged && FC_CFG.merged.keys.every(function (k) { return c.sections[k] === false; })) {
+      fcResolve(FC_CFG.merged.selector).forEach(fcHide);
+      if (FC_CFG.merged.anchor) anchors[FC_CFG.merged.anchor] = true;
+    }
+    Object.keys(anchors).forEach(function (id) {
+      document.querySelectorAll('a[href="#' + id + '"]').forEach(fcHide);
+    });
+  }
+  window.__fcApplyCustomization = fcApply;
+
+  function fcFromStorage() {
+    try {
+      var d = JSON.parse(localStorage.getItem('portfolioData') || '{}');
+      return (d && typeof d === 'object') ? d.customization : null;
+    } catch (e) { return null; }
+  }
+  fcApply(fcFromStorage());
+
+  /* Live updates (preview postMessage) re-apply reversibly. */
+  window.addEventListener('message', function (event) {
+    if (event.origin !== window.location.origin) return;
+    var d = event && event.data;
+    if (d && d.type === 'FOLIOCRAFT_DATA' && d.payload && typeof d.payload === 'object' &&
+        'customization' in d.payload) {
+      fcApply(d.payload.customization);
+    }
   });
 })();

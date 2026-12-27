@@ -75,6 +75,10 @@
 </div>
       <h1>Build your portfolio</h1>
       <p>Five short steps and you're done - takes less than 5 minutes.</p>
+      <div class="autosave-status" id="autosaveStatus" role="status" aria-live="polite">
+        <span id="autosaveText"></span>
+        <button type="button" class="autosave-retry" id="autosaveRetry" hidden>Retry save</button>
+      </div>
     </div>
 
     <!-- progress bar -->
@@ -98,6 +102,20 @@
       <div class="wizard-step active">
         <h3 class="step-label">Personal Information</h3>
 
+        <!-- Resume import (Phase 3) -->
+        <div class="import-panel" id="resumeImportPanel">
+          <div class="import-head">
+            <strong>Import from resume (PDF)</strong>
+            <span>We read your PDF and let you review everything before anything is applied. Nothing is saved to the server by importing.</span>
+          </div>
+          <div class="import-row">
+            <input type="file" id="resumeFile" accept=".pdf,application/pdf" aria-label="Resume PDF file"/>
+            <button type="button" class="btn-add" id="resumeImportBtn">Import resume</button>
+          </div>
+          <p class="import-status" id="resumeStatus" role="status" aria-live="polite"></p>
+          <div id="resumeReview" hidden></div>
+        </div>
+
         <div class="field-row two">
           <label class="field">
             <span>Full Name <em class="req">*</em></span>
@@ -111,8 +129,15 @@
 
         <label class="field">
           <span>Short Bio</span>
-          <textarea name="bio" rows="3" placeholder="A one-liner about yourself…"></textarea>
+          <textarea name="bio" id="bioField" rows="3" placeholder="A one-liner about yourself…"></textarea>
         </label>
+        <div class="ai-row">
+          <button type="button" class="btn-ai" id="aiBioBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 16l.7 2.3L8 19l-2.3.7L5 22l-.7-2.3L2 19l2.3-.7L5 16z"/></svg>
+            Improve with AI
+          </button>
+        </div>
+        <div class="ai-review" id="aiBioReview" hidden></div>
 
         <label class="field">
           <span>Profile Photo</span>
@@ -195,6 +220,20 @@
         <!-- projects -->
         <h3 class="step-label" style="margin-top:36px">Projects</h3>
 
+        <!-- GitHub import (Phase 3) -->
+        <div class="import-panel" id="githubImportPanel">
+          <div class="import-head">
+            <strong>Import projects from GitHub</strong>
+            <span>Fetch your public repositories, tick the ones you want, and add them as projects.</span>
+          </div>
+          <div class="import-row">
+            <input type="text" id="githubUsername" placeholder="GitHub username, e.g. octocat" autocomplete="off" aria-label="GitHub username"/>
+            <button type="button" class="btn-add" id="githubFetchBtn">Fetch repositories</button>
+          </div>
+          <p class="import-status" id="githubStatus" role="status" aria-live="polite"></p>
+          <div id="githubResults" hidden></div>
+        </div>
+
         <label class="field">
           <span>Project Title</span>
           <input type="text" id="projectTitle" placeholder="My Awesome App"/>
@@ -204,6 +243,13 @@
           <span>Description</span>
           <textarea id="projectDescription" rows="3" placeholder="What does it do? Why did you build it?"></textarea>
         </label>
+        <div class="ai-row">
+          <button type="button" class="btn-ai" id="aiProjectBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 16l.7 2.3L8 19l-2.3.7L5 22l-.7-2.3L2 19l2.3-.7L5 16z"/></svg>
+            Improve with AI
+          </button>
+        </div>
+        <div class="ai-review" id="aiProjectReview" hidden></div>
 
         <div class="field-row two">
           <label class="field">
@@ -337,81 +383,145 @@
 
         <div class="tpl-head">
           <h2>Pick your template</h2>
-          <p>Choose the design that feels most like you.</p>
+          <p>Live previews use your details where you have added them, with sample content filling the gaps.</p>
         </div>
 
         <div class="template-grid" id="templateGrid" role="radiogroup" aria-label="Template options">
 
-          <div class="tpl-card" data-template="modern-dark" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb dark-preview"></div>
+          <div class="tpl-card" data-template="modern-dark" role="radio" tabindex="-1" aria-checked="false" aria-label="Modern Dark template">
+            <div class="tpl-thumb dark-preview">
+              <iframe class="tpl-preview-frame" data-template="modern-dark" data-src="templates/modern-dark/index.html" title="Modern Dark template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Modern Dark</h3>
             <p>Glass dark theme with gradient accents</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="minimal-white" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb white-preview"></div>
+          <div class="tpl-card" data-template="minimal-white" role="radio" tabindex="-1" aria-checked="false" aria-label="Minimal White template">
+            <div class="tpl-thumb white-preview">
+              <iframe class="tpl-preview-frame" data-template="minimal-white" data-src="templates/minimal-white/index.html" title="Minimal White template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Minimal White</h3>
             <p>Clean, elegant professional layout</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="creative-gradient" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb gradient-preview"></div>
+          <div class="tpl-card" data-template="creative-gradient" role="radio" tabindex="-1" aria-checked="false" aria-label="Creative Gradient template">
+            <div class="tpl-thumb gradient-preview">
+              <iframe class="tpl-preview-frame" data-template="creative-gradient" data-src="templates/creative-gradient/index.html" title="Creative Gradient template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Creative Gradient</h3>
             <p>Colorful and modern creative design</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="terminal" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb console-preview"></div>
+          <div class="tpl-card" data-template="terminal" role="radio" tabindex="-1" aria-checked="false" aria-label="Terminal template">
+            <div class="tpl-thumb console-preview">
+              <iframe class="tpl-preview-frame" data-template="terminal" data-src="templates/terminal/index.html" title="Terminal template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Terminal</h3>
             <p>Developer console, hacker style</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="corporate" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb corporate-preview"></div>
+          <div class="tpl-card" data-template="corporate" role="radio" tabindex="-1" aria-checked="false" aria-label="Corporate template">
+            <div class="tpl-thumb corporate-preview">
+              <iframe class="tpl-preview-frame" data-template="corporate" data-src="templates/corporate/index.html" title="Corporate template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Corporate</h3>
             <p>Professional business portfolio</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="split-layout" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb split-preview"></div>
+          <div class="tpl-card" data-template="split-layout" role="radio" tabindex="-1" aria-checked="false" aria-label="Split Layout template">
+            <div class="tpl-thumb split-preview">
+              <iframe class="tpl-preview-frame" data-template="split-layout" data-src="templates/split-layout/index.html" title="Split Layout template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Split Layout</h3>
             <p>Modern left–right divided structure</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="card-grid" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb card-preview"></div>
+          <div class="tpl-card" data-template="card-grid" role="radio" tabindex="-1" aria-checked="false" aria-label="Card Grid template">
+            <div class="tpl-thumb card-preview">
+              <iframe class="tpl-preview-frame" data-template="card-grid" data-src="templates/card-grid/index.html" title="Card Grid template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Card Grid</h3>
             <p>Project-focused grid portfolio</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="cv-single" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb cv-preview"></div>
+          <div class="tpl-card" data-template="cv-single" role="radio" tabindex="-1" aria-checked="false" aria-label="CV Single Page template">
+            <div class="tpl-thumb cv-preview">
+              <iframe class="tpl-preview-frame" data-template="cv-single" data-src="templates/cv-single/index.html" title="CV Single Page template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>CV Single Page</h3>
             <p>Résumé-style professional layout</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="neumorphism" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb neumorphism-preview"></div>
+          <div class="tpl-card" data-template="neumorphism" role="radio" tabindex="-1" aria-checked="false" aria-label="Neumorphism template">
+            <div class="tpl-thumb neumorphism-preview">
+              <iframe class="tpl-preview-frame" data-template="neumorphism" data-src="templates/neumorphism/index.html" title="Neumorphism template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Neumorphism</h3>
             <p>Soft UI neumorphic design</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
-          <div class="tpl-card" data-template="cyber-neon" role="radio" tabindex="0" aria-checked="false">
-            <div class="tpl-thumb neon-preview"></div>
+          <div class="tpl-card" data-template="cyber-neon" role="radio" tabindex="-1" aria-checked="false" aria-label="Cyber Neon template">
+            <div class="tpl-thumb neon-preview">
+              <iframe class="tpl-preview-frame" data-template="cyber-neon" data-src="templates/cyber-neon/index.html" title="Cyber Neon template preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </div>
             <h3>Cyber Neon</h3>
             <p>Futuristic glowing cyber style</p>
             <div class="tpl-badge">✓ Selected</div>
           </div>
 
+        </div>
+
+        <!-- Customization (Phase 3) -->
+        <h3 class="step-label" style="margin-top:36px">Make it yours</h3>
+        <p class="step-hint">Optional. Leave everything as-is to keep the template's own look.</p>
+        <div class="customize-panel">
+          <div class="customize-grid">
+            <div class="customize-block">
+              <span class="customize-title">Accent colour</span>
+              <div class="accent-row">
+                <input type="color" id="accentColorInput" value="#5b4de8" aria-label="Accent colour picker"/>
+                <span class="accent-value" id="accentValue">Template default</span>
+                <button type="button" class="btn-ghost btn-small" id="accentResetBtn">Reset</button>
+              </div>
+              <div class="accent-swatches" id="accentSwatches" role="group" aria-label="Accent colour presets"></div>
+            </div>
+            <label class="field customize-block">
+              <span>Font</span>
+              <select id="fontFamilySelect" aria-label="Portfolio font">
+                <option value="default">Template default</option>
+                <option value="inter">Inter</option>
+                <option value="poppins">Poppins</option>
+                <option value="roboto">Roboto</option>
+                <option value="montserrat">Montserrat</option>
+                <option value="playfair">Playfair Display</option>
+                <option value="jetbrains-mono">JetBrains Mono</option>
+              </select>
+            </label>
+          </div>
+          <span class="customize-title">Sections to show</span>
+          <div class="section-toggles" id="sectionToggles">
+            <label><input type="checkbox" data-section="about" checked/> About</label>
+            <label><input type="checkbox" data-section="skills" checked/> Skills</label>
+            <label><input type="checkbox" data-section="projects" checked/> Projects</label>
+            <label><input type="checkbox" data-section="experience" checked/> Experience</label>
+            <label><input type="checkbox" data-section="education" checked/> Education</label>
+            <label><input type="checkbox" data-section="contact" checked/> Contact</label>
+          </div>
+          <div class="custom-preview" id="customPreview" aria-hidden="true">
+            <span class="custom-preview-name" id="customPreviewName">Your Name</span>
+            <span class="custom-preview-role">Your title</span>
+            <span class="custom-preview-bar"></span>
+            <span class="custom-preview-btn">View my work</span>
+          </div>
         </div>
 
         <div class="wiz-nav">
