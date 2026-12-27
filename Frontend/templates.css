@@ -167,7 +167,7 @@
   .tpl-gallery-card, .tpl-preview-overlay { transition: none; }
 }
 
-/* ── Plain nav actions on templates page ──
+/* -- Plain nav actions on templates page --
    Login and Get started are separate clean buttons (no oval/pill
    container, no gradient), aligned with the theme toggle. */
 .tpl-nav-login {
@@ -184,7 +184,7 @@
 }
 
 
-/* ── Phase 2: CTA strip above the footer ── */
+/* -- Phase 2: CTA strip above the footer -- */
 .tpl-cta {
   margin-top: 56px;
   padding: 40px 28px;
@@ -232,7 +232,7 @@
   transform: translateY(-1px);
 }
 
-/* ── Phase 2: templates footer must be visible ──
+/* -- Phase 2: templates footer must be visible --
    style.css starts .footer-brand/.footer-links-group at opacity:0
    and only the landing page's script.js observer adds .visible.
    templates.js has no such observer, so the footer rendered blank.

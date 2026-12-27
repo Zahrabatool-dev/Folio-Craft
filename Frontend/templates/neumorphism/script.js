@@ -76,7 +76,7 @@
 
 (function () {
 
-  /* ── DATA ── */
+  /* -- DATA -- */
   let data = {};
   try {
     const raw = localStorage.getItem("portfolioData");
@@ -91,7 +91,7 @@
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   }
-  function set(id, val, fb = "—") {
+  function set(id, val, fb = "-") {
     const el = document.getElementById(id);
     if (el) el.textContent = val || fb;
   }
@@ -112,13 +112,13 @@
 
   /* Email */
   const emailEl = document.getElementById("heroEmail");
-  if (emailEl) emailEl.querySelector("span").textContent = data.email || "—";
+  if (emailEl) emailEl.querySelector("span").textContent = data.email || "-";
 
   const phoneEl = document.getElementById("heroPhone");
-  if (phoneEl) phoneEl.querySelector("span").textContent = data.phone || "—";
+  if (phoneEl) phoneEl.querySelector("span").textContent = data.phone || "-";
 
   const locEl = document.getElementById("heroLocation");
-  if (locEl) locEl.querySelector("span").textContent = data.location || "—";
+  if (locEl) locEl.querySelector("span").textContent = data.location || "-";
 
   /* Stats */
   document.getElementById("statProj" )?.querySelector(".stat-n") && (document.getElementById("statProj").querySelector(".stat-n").textContent  = projects.length);

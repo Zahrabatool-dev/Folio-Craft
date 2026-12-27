@@ -19,39 +19,20 @@
   <meta name="twitter:description" content="View this portfolio, built with FolioCraft."/>
   <style>
   :root {
-    --bg:        #0b0f1a;
-    --bg-glow-1: rgba(99,102,241,0.10);
-    --bg-glow-2: rgba(6,182,212,0.07);
-    --card:      rgba(15,20,35,0.95);
-    --border:    rgba(255,255,255,0.09);
-    --border-err:rgba(239,68,68,0.22);
-    --text:      rgba(255,255,255,0.88);
-    --muted:     rgba(255,255,255,0.40);
-    --loader-txt:rgba(255,255,255,0.45);
-    --spin-track:rgba(99,102,241,0.15);
+    --bg:        #f4f5f9;
+    --bg-glow-1: rgba(99,102,241,0.07);
+    --bg-glow-2: rgba(6,182,212,0.05);
+    --card:      rgba(255,255,255,0.97);
+    --border:    rgba(0,0,0,0.08);
+    --border-err:rgba(239,68,68,0.25);
+    --text:      rgba(15,20,35,0.90);
+    --muted:     rgba(15,20,35,0.45);
+    --loader-txt:rgba(15,20,35,0.45);
+    --spin-track:rgba(99,102,241,0.12);
     --spin-head: #6366f1;
-    --err-bg:    rgba(239,68,68,0.10);
-    --err-border:rgba(239,68,68,0.22);
-    --inset:     inset 0 1px 0 rgba(255,255,255,0.05);
-  }
-
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg:        #f4f5f9;
-      --bg-glow-1: rgba(99,102,241,0.07);
-      --bg-glow-2: rgba(6,182,212,0.05);
-      --card:      rgba(255,255,255,0.97);
-      --border:    rgba(0,0,0,0.08);
-      --border-err:rgba(239,68,68,0.25);
-      --text:      rgba(15,20,35,0.90);
-      --muted:     rgba(15,20,35,0.45);
-      --loader-txt:rgba(15,20,35,0.45);
-      --spin-track:rgba(99,102,241,0.12);
-      --spin-head: #6366f1;
-      --err-bg:    rgba(239,68,68,0.06);
-      --err-border:rgba(239,68,68,0.20);
-      --inset:     inset 0 1px 0 rgba(255,255,255,0.80);
-    }
+    --err-bg:    rgba(239,68,68,0.06);
+    --err-border:rgba(239,68,68,0.20);
+    --inset:     inset 0 1px 0 rgba(255,255,255,0.80);
   }
 
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -166,7 +147,7 @@
         return;
       }
 
-      // ── SEO / social meta (dynamic, JS-capable clients + browser tab) ──
+      // -- SEO / social meta (dynamic, JS-capable clients + browser tab) --
       // Crawlers that don't run JS keep the static fallback meta above;
       // see the comment in <head>. Values are set via setAttribute /
       // textContent only, never innerHTML, so portfolio text can't inject.
@@ -176,11 +157,11 @@
         const bio   = String(portfolio.bio || portfolio.description || '')
           .trim().replace(/\s+/g, ' ').slice(0, 200);
         const pageTitle = name
-          ? name + (role ? ' — ' + role : '') + ' | FolioCraft'
+          ? name + (role ? ' - ' + role : '') + ' | FolioCraft'
           : 'Portfolio | FolioCraft';
         const desc = bio || (name
           ? 'Portfolio of ' + name + (role ? ', ' + role : '') +
-            ' — built with FolioCraft.'
+            ' - built with FolioCraft.'
           : 'View this portfolio, built with FolioCraft.');
         const canonical = window.location.origin + '/p/' +
           encodeURIComponent(shareId);

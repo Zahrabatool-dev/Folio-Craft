@@ -103,8 +103,8 @@
   txt("name", fullName);
   txt("title", role);
   txt("bio", data.bio || "");
-  txt("location", data.location || "—");
-  txt("email", data.email || "—");
+  txt("location", data.location || "-");
+  txt("email", data.email || "-");
   txt("description", data.description || "");
   txt("skills_summary", data.skills_summary || "");
   txt("navInitials", initials);

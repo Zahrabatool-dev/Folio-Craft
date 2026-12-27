@@ -1,21 +1,11 @@
 'use strict';
 
-const THEME_KEY = 'fc_theme';
+/* Light theme only */
+document.body.classList.remove('dark');
+document.body.classList.add('light');
+try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
 
-//  Theme 
-function applyTheme(t) {
-  document.body.classList.remove('light', 'dark');
-  document.body.classList.add(t);
-  localStorage.setItem(THEME_KEY, t);
-}
-
-applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
-
-document.getElementById('themeBtn')?.addEventListener('click', () => {
-  applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
-});
-
-// Auth Check — cookie session; cached fc_user is the instant signal and
+// Auth Check - cookie session; cached fc_user is the instant signal and
 // checkSession() below reconciles it with the server (401 -> login).
 if (!window.FolioAPI || !window.FolioAPI.isLoggedIn()) {
   window.location.replace('index.html?login=required');
@@ -56,7 +46,7 @@ function renderUser(u) {
 }
 renderUser(user);
 
-// ── Email verification banner ──
+// -- Email verification banner --
 function renderVerifyBanner(u) {
   const banner = document.getElementById('verifyBanner');
   if (!banner) return;
@@ -116,7 +106,7 @@ function formatDateTime(dateStr) {
     year:  'numeric'
   });
   // User's local timezone (browser default) with its short name, e.g.
-  // "Dec 27, 2026, 03:22 PM PKT" — version history + updated stamps.
+  // "Dec 27, 2026, 03:22 PM PKT" - version history + updated stamps.
   const timeFormatted = d.toLocaleTimeString('en-US', {
     hour:   '2-digit',
     minute: '2-digit',
@@ -141,7 +131,7 @@ function formatDateTimeShort(dateStr) {
   return `${dateFormatted} · ${timeFormatted}`;
 }
 
-// API Helper — FolioAPI.apiFetch sends session cookies, refreshes once on
+// API Helper - FolioAPI.apiFetch sends session cookies, refreshes once on
 // 401, and throws errors preserving the server message + err.code.
 function apiFetch(endpoint, options = {}) {
   return window.FolioAPI.apiFetch(endpoint, options);
@@ -372,7 +362,7 @@ document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e
 async function renderAnalyticsCharts() {
   if (chartsRendered) return;
   if (typeof Chart === 'undefined') {
-    document.getElementById('anTotalViews').textContent = '—';
+    document.getElementById('anTotalViews').textContent = '-';
     return; // CDN failed; allow retry next time the tab is opened
   }
   chartsRendered = true;
@@ -484,7 +474,7 @@ async function renderAnalyticsCharts() {
     }
   });
 }
-// ── Messages / Inbox ──
+// -- Messages / Inbox --
 // GET /api/messages -> { success, messages: [...], unreadCount }
 // PATCH /api/messages/:id/read, DELETE /api/messages/:id
 // Uses FolioAPI.apiFetch (session cookies; refresh-on-401, then login redirect).
@@ -626,7 +616,7 @@ document.getElementById('messagesNavBtn')?.addEventListener('click', (e) => {
 loadMessages();
 
 
-// ── Username / public link settings ──
+// -- Username / public link settings --
 const usernameInput   = document.getElementById('usernameInput');
 const saveUsernameBtn = document.getElementById('saveUsernameBtn');
 const usernameStatus  = document.getElementById('usernameStatus');
@@ -739,7 +729,7 @@ document.getElementById('copyUsernameLinkBtn')?.addEventListener('click', async 
 });
 renderUsername(user);
 
-// ── Version history ──
+// -- Version history --
 const versionsOverlay = document.getElementById('versionsOverlay');
 const versionsList    = document.getElementById('versionsList');
 const versionsStatus  = document.getElementById('versionsStatus');
@@ -828,7 +818,7 @@ document.addEventListener('keydown', (e) => {
       versionsOverlay.style.display !== 'none') closeVersions();
 });
 
-// ── Session sync ──
+// -- Session sync --
 // Cached fc_user rendered instantly above; now confirm the cookie session
 // and refresh user-dependent UI (verification banner, username).
 if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {

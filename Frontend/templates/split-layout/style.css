@@ -1,6 +1,6 @@
 
 :root {
-  /* ── Palette ── */
+  /* -- Palette -- */
   --ink:         #1c1a16;          /* warm near-black       */
   --ink-2:       #242018;          /* sidebar surface       */
   --ink-3:       #2e2a22;          /* sidebar hover         */
@@ -360,7 +360,7 @@ ul { list-style: none; }
 .mob-toggle.open span:nth-child(2) { opacity: 0; }
 .mob-toggle.open span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
 
-/* MAIN CONTENT — scrollable */
+/* MAIN CONTENT - scrollable */
 .main-content {
   margin-left: var(--sidebar-w);
   flex: 1;

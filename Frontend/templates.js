@@ -1,22 +1,11 @@
 'use strict';
 
-/* ── Theme (same key/behaviour as index.html script.js) ── */
-const THEME_KEY = 'fc_theme';
+/* Light theme only */
+document.body.classList.remove('dark');
+document.body.classList.add('light');
+try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
 
-function applyTheme(t) {
-  document.body.classList.remove('light', 'dark');
-  document.body.classList.add(t);
-  localStorage.setItem(THEME_KEY, t);
-}
-
-const savedTheme = localStorage.getItem(THEME_KEY);
-if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
-
-document.getElementById('themeBtn')?.addEventListener('click', () => {
-  applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
-});
-
-/* ── Nav: logged-in users get Dashboard instead of Login ──
+/* -- Nav: logged-in users get Dashboard instead of Login --
    Cookie auth: the cached fc_user object is the login signal (the session
    itself is an httpOnly cookie JS cannot read). */
 if (localStorage.getItem('fc_user')) {
@@ -30,7 +19,7 @@ if (localStorage.getItem('fc_user')) {
 const footerYearEl = document.getElementById('footerYear');
 if (footerYearEl) footerYearEl.textContent = new Date().getFullYear();
 
-/* ── Live template previews with sample data ──
+/* -- Live template previews with sample data --
    Templates read localStorage 'portfolioData' as soon as they load, so
    the sample must be in place BEFORE each iframe src is set. To never
    destroy the visitor's own draft, previews load one at a time:

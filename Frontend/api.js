@@ -1,9 +1,9 @@
 'use strict';
 
-// ── Backend URL ──
+// -- Backend URL --
     const API_URL = 'https://folio-craft-two.vercel.app/api';
 
-// ── Cookie auth (Phase 2) ──
+// -- Cookie auth (Phase 2) --
 // Sessions live in httpOnly cookies (fc_access / fc_refresh) set by the
 // backend; JS never sees a token. localStorage only caches the safe user
 // object (fc_user) for instant nav/dashboard rendering.
@@ -65,7 +65,7 @@ function tryRefresh() {
   return refreshPromise;
 }
 
-// ── Base Fetch Helper ──
+// -- Base Fetch Helper --
 // Every request sends the session cookies (credentials:'include') plus the
 // client header the backend requires for cookie-auth CSRF defence.
 // On 401 it tries POST /auth/refresh once and retries the original request
@@ -124,7 +124,7 @@ async function apiFetch(endpoint, options = {}) {
 
 //   AUTH FUNCTIONS
 
-// Register — backend sets session cookies; response is {success,message,user}
+// Register - backend sets session cookies; response is {success,message,user}
 // with NO token. New users are unverified (verificationRequired) until they
 // click the link in the verification email.
 async function register(name, email, password) {
@@ -138,7 +138,7 @@ async function register(name, email, password) {
   return data;
 }
 
-// Login — backend sets session cookies; response is {success,message,user}.
+// Login - backend sets session cookies; response is {success,message,user}.
 async function login(email, password) {
   const data = await apiFetch('/auth/login', {
     method: 'POST',
@@ -155,7 +155,7 @@ async function login(email, password) {
   return data;
 }
 
-// Logout — revoke + clear cookies server-side (best effort), then locally.
+// Logout - revoke + clear cookies server-side (best effort), then locally.
 async function logout() {
   try {
     await apiFetch('/auth/logout', { method: 'POST' });
@@ -181,7 +181,7 @@ async function resendVerification() {
   return apiFetch('/auth/resend-verification', { method: 'POST' });
 }
 
-// ── Username / slug ──
+// -- Username / slug --
 async function checkUsername(username) {
   return apiFetch('/auth/username-available?username=' +
     encodeURIComponent(username));
@@ -201,7 +201,7 @@ async function setUsername(username) {
   return data;
 }
 
-// ── Version history ──
+// -- Version history --
 async function getVersions(portfolioId) {
   const data = await apiFetch(
     `/portfolio/${encodeURIComponent(portfolioId)}/versions`);
@@ -216,9 +216,9 @@ async function restoreVersion(portfolioId, versionId) {
   return data.portfolio || data;
 }
 
-// ── Image upload ──
+// -- Image upload --
 // Resolves {success,url,publicId}. When Cloudinary is not configured the
-// backend returns 501 with err.code 'CLOUDINARY_NOT_CONFIGURED' — callers
+// backend returns 501 with err.code 'CLOUDINARY_NOT_CONFIGURED' - callers
 // catch that (or any failure) and fall back to storing base64.
 async function uploadImage(dataUrl, kind) {
   return apiFetch('/uploads/image', {
@@ -355,7 +355,7 @@ function loginWithGoogle() {
   window.location.href = API_URL + '/auth/google';
 }
 
-// ── Phase 3: import + AI helpers ──
+// -- Phase 3: import + AI helpers --
 // All go through apiFetch, so cookie auth + X-FolioCraft-Client CSRF
 // header + refresh-on-401 apply exactly like every other call.
 // importGithub(username) -> {username, projects:[{title,description,
@@ -385,7 +385,7 @@ async function aiImprove(payload) {
   });
 }
 
-// ── Export ──
+// -- Export --
 window.FolioAPI = {
   // Auth
   register,
@@ -432,7 +432,7 @@ window.FolioAPI = {
   escHtml
 };
 
-// ── Custom Confirm Modal ──
+// -- Custom Confirm Modal --
 function showConfirmModal(message, options) {
   // options: 'Delete' or { confirmLabel: 'Delete', cancelLabel: 'Cancel' }
   const opts = typeof options === 'string' ? { confirmLabel: options } : (options || {});
@@ -552,7 +552,7 @@ function showConfirmModal(message, options) {
   });
 }
 
-// ── Custom Input Modal ──
+// -- Custom Input Modal --
 function showInputModal(label, placeholder = '') {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');

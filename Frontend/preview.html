@@ -9,7 +9,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 </head>
-<body>
+<body class="light">
 
 <header class="topbar">
   <div class="brand">
@@ -21,28 +21,14 @@
   </div>
 
   <div class="actions">
-    <a class="btn ghost" href="index.html">⌂ Home</a>
+    <a class="btn ghost" href="index.html">Home</a>
     <a class="btn ghost" href="dashboard.html" id="previewDashboardLink" hidden>Dashboard</a>
 
-    <button class="btn ghost" id="backBtn" type="button">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-           stroke="currentColor" stroke-width="2.2">
-        <path d="M19 12H5M12 19l-7-7 7-7"/>
-      </svg>
-      Back to wizard
+    <button class="btn ghost" id="backBtn" type="button">Back to wizard
     </button>
-
-    <button class="btn primary" id="downloadBtn" type="button">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-           stroke="white" stroke-width="2.2">
-        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-        <polyline points="7 10 12 15 17 10"/>
-        <line x1="12" y1="15" x2="12" y2="3"/>
-      </svg>
-      <span id="downloadBtnLabel">Download ZIP</span>
+<button class="btn ghost" id="printBtn" type="button">Print / Save PDF</button>
+<button class="btn primary" id="downloadBtn" type="button"><span id="downloadBtnLabel">Download ZIP</span>
     </button>
-
-    <button class="btn ghost" id="printBtn" type="button">Print / Save PDF</button>
 
     <button class="btn ghost" id="unpublishBtn" type="button" style="display:none">Unpublish</button>
 
@@ -67,20 +53,13 @@
       QR Website
     </button>
 
-    <button class="btn qr-publish" id="publishBtn" type="button">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-           stroke="white" stroke-width="2.2">
-        <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/>
-        <polyline points="16,6 12,2 8,6"/>
-        <line x1="12" y1="2" x2="12" y2="15"/>
-      </svg>
-      Publish & Share
+    <button class="btn qr-publish" id="publishBtn" type="button">Publish & Share
     </button>
   </div>
 </header>
 
 
-<!-- ─── MAIN LAYOUT ─── -->
+<!-- --- MAIN LAYOUT --- -->
 <main class="layout">
 
   <!-- LEFT PANEL -->
@@ -90,12 +69,12 @@
     <div class="panel-section">
       <h2>Portfolio Data</h2>
       <div class="kv">
-        <div class="k">Name</div>     <div class="v" id="pvName">—</div>
-        <div class="k">Title</div>    <div class="v" id="pvTitle">—</div>
-        <div class="k">Template</div> <div class="v" id="pvTemplate">—</div>
-        <div class="k">Email</div>    <div class="v" id="pvEmail">—</div>
-        <div class="k">Projects</div> <div class="v" id="pvProjects">—</div>
-        <div class="k">Skills</div>   <div class="v" id="pvSkills">—</div>
+        <div class="k">Name</div>     <div class="v" id="pvName">-</div>
+        <div class="k">Title</div>    <div class="v" id="pvTitle">-</div>
+        <div class="k">Template</div> <div class="v" id="pvTemplate">-</div>
+        <div class="k">Email</div>    <div class="v" id="pvEmail">-</div>
+        <div class="k">Projects</div> <div class="v" id="pvProjects">-</div>
+        <div class="k">Skills</div>   <div class="v" id="pvSkills">-</div>
       </div>
     </div>
 

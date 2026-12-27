@@ -1,7 +1,7 @@
 (async function () {
   'use strict';
 
-  /* ─── DOM refs ─── */
+  /* --- DOM refs --- */
   const frame         = document.getElementById('previewFrame');
   const templateLabel = document.getElementById('templateLabel');
   const pvName        = document.getElementById('pvName');
@@ -15,10 +15,10 @@
   const downloadBtn   = document.getElementById('downloadBtn');
   const frameLoader   = document.getElementById('frameLoader');
 
-  /* ─── Navigation ─── */
+  /* --- Navigation --- */
   backBtn?.addEventListener('click', () => { window.location.href = 'wizard.html'; });
 
-  /* STEP 1 — Load & validate portfolio data.
+  /* STEP 1 - Load & validate portfolio data.
      If a specific portfolio is selected (e.g. from the dashboard),
      fetch THAT one first so preview/ZIP/publish all act on the same data. */
   const selectedId = localStorage.getItem('currentPortfolioId');
@@ -50,21 +50,21 @@
     raw = JSON.stringify(D);
   }
 
-  /* ─── Resolve key fields ─── */
+  /* --- Resolve key fields --- */
   const name     = D.fullname || D.fullName || D.name || 'Portfolio';
   const title    = D.title    || D.profession || D.role || '';
   const template = (D.selectedTemplate || localStorage.getItem('selectedTemplate') || 'modern-dark').trim().toLowerCase();
 
-  /* ─── Populate info panel ─── */
+  /* --- Populate info panel --- */
   if (pvName)        pvName.textContent     = name;
   if (pvTitle)       pvTitle.textContent    = title;
   if (pvTemplate)    pvTemplate.textContent = template;
   if (templateLabel) templateLabel.textContent = 'Template: ' + template;
-  if (pvEmail)       pvEmail.textContent    = D.email || '—';
+  if (pvEmail)       pvEmail.textContent    = D.email || '-';
   if (pvProjects)    pvProjects.textContent = (D.projects || []).length + ' added';
   if (pvSkills)      pvSkills.textContent   = (D.skills   || []).length + ' added';
 
-  /*  STEP 2 — Templates that are BUILT
+  /*  STEP 2 - Templates that are BUILT
      Add new template folder names here as you build them */
   const BUILT_TEMPLATES = [
     'modern-dark',
@@ -78,7 +78,7 @@
     'terminal',
     'card-grid',
 ];
-  /* STEP 3 — Guard: template not built yet */
+  /* STEP 3 - Guard: template not built yet */
   if (!BUILT_TEMPLATES.includes(template)) {
     showNote(
       ' Template "' + template + '" is not built yet.\n\n' +
@@ -99,14 +99,14 @@
     return;
   }
 
-  /* STEP 4 — Detect file:// protocol */
+  /* STEP 4 - Detect file:// protocol */
   const isFileProtocol = window.location.protocol === 'file:';
 
   if (isFileProtocol) {
     showNote(
       'You are opening this via file:// (double-clicking the HTML file).\n\n' +
-      'This blocks iframes and fetch() for security — that\'s why you see 404 errors.\n\n' +
-      'FIX — Use a local server:\n\n' +
+      'This blocks iframes and fetch() for security - that\'s why you see 404 errors.\n\n' +
+      'FIX - Use a local server:\n\n' +
       'Option 1 (VS Code):\n' +
       '  Install "Live Server" extension → Right-click preview.html → "Open with Live Server"\n\n' +
       'Option 2 (Terminal):\n' +
@@ -130,7 +130,7 @@
     return;
   }
 
-  /* STEP 5 — Load template in iframe */
+  /* STEP 5 - Load template in iframe */
   if (!frame) {
     showNote('Preview component not found. Please refresh the page.', 'error');
     return;
@@ -259,7 +259,7 @@
 
       showNote(
         'ZIP downloaded!\n\n' +
-        '• Open index.html in any browser — no server needed.\n' +
+        '• Open index.html in any browser - no server needed.\n' +
         '• Drag folder to netlify.com/drop for instant hosting.\n' +
         '• All data & images are fully baked in.',
         'success'
@@ -303,7 +303,7 @@
       .replace(/<\/script>/gi, '<\\/script>')
       .replace(/<!--/g, '<\\!--');
 
-    return `/* ── FolioCraft baked data ── */
+    return `/* -- FolioCraft baked data -- */
 (function(){
   var _d = ${json};
   try { localStorage.setItem('portfolioData', JSON.stringify(_d)); } catch(e) {
@@ -314,7 +314,7 @@
     };
   }
 })();
-/* ── End baked data ── */
+/* -- End baked data -- */
 
 ` + originalJs;
   }
@@ -327,7 +327,7 @@
     out = out.replace('</body>', '\n<script>\n' + js + '\n<\/script>\n</body>');
     out = out.replace(/<title>[^<]*<\/title>/i, '<title>' + escHtml(pName) + ' | Portfolio</title>');
     if (!out.includes('name="description"')) {
-      out = out.replace('<head>', '<head>\n<meta name="description" content="' + escHtml(pName) + ' — ' + escHtml(pTitle) + '">');
+      out = out.replace('<head>', '<head>\n<meta name="description" content="' + escHtml(pName) + ' - ' + escHtml(pTitle) + '">');
     }
     return out;
   }
@@ -410,11 +410,11 @@
   function buildReadme(name, title, template) {
     return [
       
-      ' FolioCraft — Your Portfolio ',
+      ' FolioCraft - Your Portfolio ',
 
       '', 'Name     : ' + name, 'Title    : ' + title,
       'Template : ' + template, 'Built    : ' + new Date().toLocaleString(), '',
-      '── HOW TO VIEW',
+      '-- HOW TO VIEW',
       '  Open index.html in any browser. No server needed.',
       '', 'HOW TO DEPLOY ', '',
       '   Netlify Drop: netlify.com/drop → drag this folder',
@@ -604,7 +604,7 @@ function generateQRPreview(data, filename, btn, title, subtitle) {
   btn.innerHTML = originalHTML;
 }
 
-/* ── Publish & Share ── */
+/* -- Publish & Share -- */
 const publishBtn   = document.getElementById('publishBtn');
 const unpublishBtn = document.getElementById('unpublishBtn');
 
@@ -628,12 +628,7 @@ publishBtn?.addEventListener('click', async function() {
   }
 
   publishBtn.disabled = true;
-  publishBtn.innerHTML = `
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"
-         style="display:block;flex-shrink:0;animation:publishSpin 0.8s linear infinite;">
-      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-    </svg>
-    Publishing...
+  publishBtn.innerHTML = `Publishing...
   `;
 
   try {
@@ -653,68 +648,40 @@ publishBtn?.addEventListener('click', async function() {
   }
 
   publishBtn.disabled = false;
-  publishBtn.innerHTML = `
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-         stroke="white" stroke-width="2" style="display:block;flex-shrink:0;">
-      <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/>
-      <polyline points="16,6 12,2 8,6"/>
-      <line x1="12" y1="2" x2="12" y2="15"/>
-    </svg>
-    Publish & Share
+  publishBtn.innerHTML = `Publish & Share
   `;
 });
 
-// ── Theme detect ──
+// -- Theme detect --
 function getThemeVars() {
-  const isDark = document.body.classList.contains('dark')
-    || localStorage.getItem('fc_theme') === 'dark'
-    || (!localStorage.getItem('fc_theme')
-        && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-  return isDark ? {
-    overlay:      'rgba(7,11,20,0.75)',
-    card:         'rgba(15,20,35,0.97)',
-    border:       'rgba(255,255,255,0.09)',
-    borderErr:    'rgba(239,68,68,0.22)',
-    inset:        'inset 0 1px 0 rgba(255,255,255,0.07)',
-    shadow:       '0 32px 64px rgba(0,0,0,0.55)',
-    title:        'rgba(255,255,255,0.92)',
-    body:         'rgba(255,255,255,0.48)',
-    urlBg:        'rgba(255,255,255,0.04)',
-    urlBorder:    'rgba(255,255,255,0.09)',
-    urlText:      'rgba(255,255,255,0.48)',
-    closeBg:      'rgba(255,255,255,0.05)',
-    closeBorder:  'rgba(255,255,255,0.09)',
-    closeText:    'rgba(255,255,255,0.52)',
-    closeHoverBg: 'rgba(255,255,255,0.09)',
-    closeHoverTx: 'rgba(255,255,255,0.85)',
-    closeHoverBr: 'rgba(255,255,255,0.16)',
-    errIconBg:    'rgba(249,115,22,0.10)',
-    errIconBr:    'rgba(249,115,22,0.25)',
-  } : {
+  // Light theme only (site-wide). Stored dark preference is cleared.
+  try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
+  document.body.classList.remove('dark');
+  document.body.classList.add('light');
+  return {
     overlay:      'rgba(15,20,35,0.45)',
     card:         'rgba(255,255,255,0.98)',
     border:       'rgba(0,0,0,0.08)',
     borderErr:    'rgba(249,115,22,0.25)',
     inset:        'inset 0 1px 0 rgba(255,255,255,0.90)',
     shadow:       '0 24px 48px rgba(0,0,0,0.12)',
-    title:        'rgba(15,20,35,0.90)',
-    body:         'rgba(15,20,35,0.50)',
+    title:        'rgba(15,20,35,0.92)',
+    body:         'rgba(15,20,35,0.55)',
     urlBg:        'rgba(15,20,35,0.04)',
-    urlBorder:    'rgba(15,20,35,0.09)',
-    urlText:      'rgba(15,20,35,0.50)',
-    closeBg:      'rgba(15,20,35,0.04)',
-    closeBorder:  'rgba(15,20,35,0.10)',
-    closeText:    'rgba(15,20,35,0.50)',
-    closeHoverBg: 'rgba(15,20,35,0.08)',
-    closeHoverTx: 'rgba(15,20,35,0.85)',
-    closeHoverBr: 'rgba(15,20,35,0.18)',
-    errIconBg:    'rgba(249,115,22,0.08)',
-    errIconBr:    'rgba(249,115,22,0.22)',
+    urlBorder:    'rgba(0,0,0,0.10)',
+    urlText:      'rgba(15,20,35,0.65)',
+    closeBg:      'rgba(15,20,35,0.05)',
+    closeBorder:  'rgba(0,0,0,0.10)',
+    closeText:    'rgba(15,20,35,0.60)',
+    closeHoverBg: 'rgba(15,20,35,0.10)',
+    closeHoverTx: 'rgba(15,20,35,0.90)',
+    closeHoverBr: 'rgba(0,0,0,0.18)',
+    errIconBg:    'rgba(249,115,22,0.10)',
+    errIconBr:    'rgba(249,115,22,0.25)',
   };
 }
 
-// ── Alert helper ──
+// -- Alert helper --
 function showPublishAlert(message, showLogin) {
   const existing = document.getElementById('publishAlert');
   if (existing) existing.remove();
@@ -797,7 +764,7 @@ function showPublishAlert(message, showLogin) {
   el.querySelector('#_alertOk').onclick = () => el.remove();
 }
 
-// ── Share Modal ──
+// -- Share Modal --
 function showShareModal(url) {
   const existing = document.getElementById('shareModal');
   if (existing) existing.remove();
@@ -953,7 +920,7 @@ function showShareModal(url) {
   modal.querySelector('#_closeBtn').onclick = () => modal.remove();
 }
 
-/* ── Print / Save as PDF (browser print dialog) ── */
+/* -- Print / Save as PDF (browser print dialog) -- */
 document.getElementById('printBtn')?.addEventListener('click', () => {
   const f = document.getElementById('previewFrame');
   if (f && f.contentWindow) {
@@ -962,7 +929,7 @@ document.getElementById('printBtn')?.addEventListener('click', () => {
   }
 });
 
-/* ── Unpublish ── */
+/* -- Unpublish -- */
 document.getElementById('unpublishBtn')?.addEventListener('click', async function () {
   if (!window.FolioAPI || !window.FolioAPI.isLoggedIn()) {
     showPublishAlert('Please login first.', true);

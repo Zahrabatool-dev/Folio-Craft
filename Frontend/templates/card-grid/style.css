@@ -281,7 +281,7 @@ body {
 .fc-icon { font-size: 16px; }
 @keyframes floatCard { from { transform: translateY(0); } to { transform: translateY(-12px); } }
 
-/* ─── SECTIONS ─── */
+/* --- SECTIONS --- */
 .section { padding: 120px 0; position: relative; z-index: 1; }
 .about-section, .exp-section { background: var(--bg2); }
 .projects-section, .skills-section { background: var(--bg); }

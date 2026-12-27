@@ -385,7 +385,7 @@ button { font-family: var(--ff-body); cursor: none; }
   transition-delay: 0.4s;
 }
 
-/* ── CTA BUTTONS ── */
+/* -- CTA BUTTONS -- */
 .cta-primary {
   display: inline-flex;
   align-items: center;

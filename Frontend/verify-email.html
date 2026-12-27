@@ -57,11 +57,7 @@
         </button>
       </div>
 
-      <a href="index.html" class="back-link">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 12H5M12 19l-7-7 7-7"/>
-        </svg>
-        Back to Home
+      <a href="index.html" class="back-link">Back to Home
       </a>
 
     </div>
@@ -70,12 +66,8 @@
   <script src="api.js"></script>
   <script>
   (function() {
-    const THEME_KEY = 'fc_theme';
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') {
-      document.body.classList.remove('light', 'dark');
-      document.body.classList.add(saved);
-    }
+    document.body.classList.remove('dark'); document.body.classList.add('light');
+    try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
 
     const msgEl       = document.getElementById('verifyMessage');
     const subEl       = document.getElementById('verifySub');

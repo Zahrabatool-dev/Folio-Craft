@@ -1,6 +1,6 @@
 'use strict';
 
-// ── Existing Portfolio Load (Edit mode) ──
+// -- Existing Portfolio Load (Edit mode) --
 (async function() {
   const currentId  = localStorage.getItem('currentPortfolioId');
 
@@ -110,20 +110,10 @@
   window.addEventListener('resize', () => { resize(); init(); });
 })();
 
-/* 1.  THEME */
-const THEME_KEY = 'fc_theme';
-
-function applyTheme(t) {
-  document.body.classList.remove('light', 'dark');
-  document.body.classList.add(t);
-  localStorage.setItem(THEME_KEY, t);
-}
-
-window.toggleTheme = () => applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
-document.getElementById('themeBtn')?.addEventListener('click', window.toggleTheme);
-
-const savedTheme = localStorage.getItem(THEME_KEY);
-if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
+/* Light theme only */
+document.body.classList.remove('dark');
+document.body.classList.add('light');
+try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
 
 /* 2.  DATA MODEL */
 const STORE = 'portfolioData';
@@ -221,8 +211,8 @@ function fileToBase64(file) {
 
 /* Image storage: logged-in users upload to Cloudinary via the backend and
    store the returned URL in the same profile_base64 / image_base64 fields
-   (templates use them directly as <img src>). Any failure — including 501
-   CLOUDINARY_NOT_CONFIGURED — and guests fall back to the base64 data URL.
+   (templates use them directly as <img src>). Any failure - including 501
+   CLOUDINARY_NOT_CONFIGURED - and guests fall back to the base64 data URL.
    Size/type validation (checkImageFile) happens before this is called. */
 async function uploadImageOrBase64(dataUrl, kind) {
   if (!dataUrl || !window.FolioAPI || !window.FolioAPI.isLoggedIn()) {
@@ -253,7 +243,7 @@ function toast(msg, type = 'error') {
   setTimeout(() => el.remove(), 3200);
 }
 
-/* 4.  WIZARD  —  STEP NAVIGATION */
+/* 4.  WIZARD  -  STEP NAVIGATION */
 const steps   = Array.from(document.querySelectorAll('.wizard-step'));
 const dots    = Array.from(document.querySelectorAll('.step-dot'));
 const fillEl  = document.getElementById('progressFill');
@@ -442,8 +432,8 @@ function renderProjects() {
         <p>${esc(p.description || '')}</p>
         <div class="project-tech">${(p.tech || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         <div class="project-links">
-          ${safeUrl(p.github) ? `<a href="${esc(safeUrl(p.github))}" target="_blank" rel="noopener" draggable="false">GitHub ↗</a>` : ''}
-          ${safeUrl(p.live)   ? `<a href="${esc(safeUrl(p.live))}"   target="_blank" rel="noopener" draggable="false">Live ↗</a>`   : ''}
+          ${safeUrl(p.github) ? `<a href="${esc(safeUrl(p.github))}" target="_blank" rel="noopener" draggable="false">GitHub</a>` : ''}
+          ${safeUrl(p.live)   ? `<a href="${esc(safeUrl(p.live))}"   target="_blank" rel="noopener" draggable="false">Live</a>`   : ''}
         </div>
       </div>
     </div>
@@ -655,7 +645,7 @@ document.addEventListener('click', e => {
   }
 });
 
-/* 8c.  EDIT a project — load its data back into the form */
+/* 8c.  EDIT a project - load its data back into the form */
 document.addEventListener('click', e => {
   const btn = e.target.closest('[data-edit]');
   if (!btn) return;
@@ -1076,7 +1066,7 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
 
   if (!setPortfolio(model)) return;
 
-  // ── Backend Save ── (cookie auth via FolioAPI.apiFetch: refresh-on-401,
+  // -- Backend Save -- (cookie auth via FolioAPI.apiFetch: refresh-on-401,
   // server error message + err.code preserved for the toast below)
   let currentId = localStorage.getItem('currentPortfolioId');
 
@@ -1215,9 +1205,9 @@ function setImportStatus(el, msg, opts = {}) {
   }
 }
 
-/* ── 5. AUTOSAVE ──
+/* -- 5. AUTOSAVE --
    Guest: local draft only. Logged in WITHOUT a portfolio yet: local draft
-   only, honestly labelled — we never create a portfolio just to autosave
+   only, honestly labelled - we never create a portfolio just to autosave
    (empty-portfolio hotfix); Generate creates it. Logged in WITH an
    existing portfolio (currentPortfolioId): debounced PUT to that same
    portfolio via the existing save endpoint. */
@@ -1256,9 +1246,9 @@ function setAutosaveStatus(text, isError = false, showRetry = false) {
 function refreshAutosaveStatus() {
   if (!phase3Ready || autosaveFailed) return;
   if (canCloudAutosave()) {
-    setAutosaveStatus('Cloud autosave on — changes save automatically');
+    setAutosaveStatus('Cloud autosave on - changes save automatically');
   } else if (isAuthed()) {
-    setAutosaveStatus('Draft saves locally ✓ — will save to cloud on Generate');
+    setAutosaveStatus('Draft saves locally ✓ - will save to cloud on Generate');
   } else {
     setAutosaveStatus('Draft saves locally in this browser ✓');
   }
@@ -1277,7 +1267,7 @@ function onLocalDraftSaved() {
   }
   if (!canCloudAutosave()) {
     setAutosaveStatus(isAuthed()
-      ? 'Draft saved locally ✓ — will save to cloud on Generate'
+      ? 'Draft saved locally ✓ - will save to cloud on Generate'
       : 'Draft saved locally ✓');
     return;
   }
@@ -1311,7 +1301,7 @@ async function runCloudAutosave() {
   // server copy is still loading, or name/title were cleared).
   if (!String(model.fullname || '').trim() ||
       !String(model.title || '').trim()) {
-    setAutosaveStatus('Draft saved locally ✓ — add your name & title for cloud autosave');
+    setAutosaveStatus('Draft saved locally ✓ - add your name & title for cloud autosave');
     return;
   }
   autosaveInFlight = true;
@@ -1329,7 +1319,7 @@ async function runCloudAutosave() {
   } catch (e) {
     autosaveFailed = true;
     autosaveDirty = true; // retry sends the same draft
-    setAutosaveStatus('Save failed — your draft is safe in this browser.',
+    setAutosaveStatus('Save failed - your draft is safe in this browser.',
       true, true);
   } finally {
     autosaveInFlight = false;
@@ -1354,7 +1344,7 @@ document.getElementById('portfolioForm')?.addEventListener('input', (e) => {
   formInputTimer = setTimeout(() => setPortfolio(model), 500);
 });
 
-/* ── 4. DRAG-DROP + KEYBOARD REORDER (skills & projects) ──
+/* -- 4. DRAG-DROP + KEYBOARD REORDER (skills & projects) --
    Array order IS display order, so templates/preview/ZIP inherit it. */
 function rerenderList(list) {
   if (list === 'skills') renderSkills(); else renderProjects();
@@ -1423,7 +1413,7 @@ document.addEventListener('dragend', () => {
   });
 });
 
-/* ── 3. CUSTOMIZATION (step 5) ── */
+/* -- 3. CUSTOMIZATION (step 5) -- */
 const ACCENT_PRESETS = ['#5b4de8', '#0ba89a', '#e11d48', '#f59e0b',
   '#2563eb', '#16a34a', '#9333ea', '#0f172a'];
 const FONT_STACKS = {
@@ -1500,7 +1490,7 @@ function updateCustomization(patch) {
     });
 })();
 
-/* ── 1a. GITHUB IMPORT ── */
+/* -- 1a. GITHUB IMPORT -- */
 let githubFetched = [];
 
 function renderGithubResults() {
@@ -1632,7 +1622,7 @@ document.getElementById('githubFetchBtn')?.addEventListener('click', async () =>
   }
 });
 
-/* ── 1b. RESUME IMPORT (review before apply, never auto-saved) ── */
+/* -- 1b. RESUME IMPORT (review before apply, never auto-saved) -- */
 let resumeParsed = null;
 const MAX_RESUME_BYTES = 4 * 1024 * 1024;
 
@@ -1657,7 +1647,7 @@ function renderResumeReview(fields, warnings) {
   const skills = (fields.skills || []).filter((s) => s && s.name)
     .map((s) => `<span><b>${esc(s.name)}</b>${s.level ? ' · ' + clampLevel(s.level) + '%' : ''}${s.category ? ' · ' + esc(s.category) : ''}</span>`);
   const exp = (fields.experience || []).filter((e) => e && (e.jobTitle || e.company))
-    .map((e) => `<span><b>${esc(e.jobTitle || '')}</b>${e.company ? ' at ' + esc(e.company) : ''}${e.description ? ' — ' + esc(e.description) : ''}</span>`);
+    .map((e) => `<span><b>${esc(e.jobTitle || '')}</b>${e.company ? ' at ' + esc(e.company) : ''}${e.description ? ' - ' + esc(e.description) : ''}</span>`);
   const edu = (fields.education || []).filter((e) => e && (e.degree || e.institute))
     .map((e) => `<span><b>${esc(e.degree || '')}</b>${e.institute ? ' · ' + esc(e.institute) : ''}${e.field ? ' · ' + esc(e.field) : ''}</span>`);
   const warn = (warnings || []).filter(Boolean)
@@ -1678,7 +1668,7 @@ function renderResumeReview(fields, warnings) {
       <button type="button" class="btn-add" id="resumeApplyBtn">Apply selected to my draft</button>
       <button type="button" class="btn-ghost" id="resumeCancelBtn">Cancel</button>
     </div>
-    <p class="import-status">Applying only updates your draft in this browser — nothing is saved to the server until you Generate.</p>` : ''}`;
+    <p class="import-status">Applying only updates your draft in this browser - nothing is saved to the server until you Generate.</p>` : ''}`;
 }
 
 function applyResumeSelection() {
@@ -1755,7 +1745,7 @@ function applyResumeSelection() {
     renderEducation();
   }
 
-  // Local draft only — importing/applying never saves to the server.
+  // Local draft only - importing/applying never saves to the server.
   clearTimeout(formInputTimer);
   suppressNextCloudAutosave = true;
   setPortfolio(model);
@@ -1776,7 +1766,7 @@ document.getElementById('resumeReview')?.addEventListener('click', (e) => {
     const wrap = document.getElementById('resumeReview');
     if (wrap) { wrap.hidden = true; wrap.innerHTML = ''; }
     setImportStatus(document.getElementById('resumeStatus'),
-      'Import cancelled — nothing was applied.');
+      'Import cancelled - nothing was applied.');
   }
 });
 
@@ -1816,7 +1806,7 @@ document.getElementById('resumeImportBtn')?.addEventListener('click', async () =
     resumeParsed = data.fields || {};
     renderResumeReview(resumeParsed, data.warnings || []);
     setImportStatus(status,
-      'Here is what we found. Tick what to apply — nothing changes until you confirm.');
+      'Here is what we found. Tick what to apply - nothing changes until you confirm.');
   } catch (e) {
     resumeParsed = null;
     const wrap = document.getElementById('resumeReview');
@@ -1840,14 +1830,14 @@ document.getElementById('resumeImportBtn')?.addEventListener('click', async () =
   }
 });
 
-/* ── 2. AI IMPROVE (review first, never auto-overwrite) ── */
+/* -- 2. AI IMPROVE (review first, never auto-overwrite) -- */
 function showAiReview(wrap, text, onUse) {
   if (!wrap) return;
   wrap.hidden = false;
   wrap.innerHTML = '';
   const title = document.createElement('div');
   title.className = 'ai-review-title';
-  title.textContent = 'AI suggestion — review before using';
+  title.textContent = 'AI suggestion - review before using';
   const body = document.createElement('p');
   body.className = 'ai-review-text';
   body.textContent = text; // textContent: AI output can never inject HTML
@@ -1900,7 +1890,7 @@ function setupAiImprove({ kind, btnId, reviewId, getText, getTitle, apply }) {
       showAiReview(document.getElementById(reviewId), improved, apply);
     } catch (e) {
       if (e.status === 501 || e.code === 'AI_NOT_CONFIGURED') {
-        toast('AI improve is not configured yet — your text is unchanged.');
+        toast('AI improve is not configured yet - your text is unchanged.');
       } else if (e.status === 401) {
         toast('Please log in to use AI improve.');
       } else {

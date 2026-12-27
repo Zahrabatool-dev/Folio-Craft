@@ -4,23 +4,6 @@
 /* ---- TOKENS ---- */
 :root { --ease: cubic-bezier(.22,.61,.36,1); }
 
-body.dark {
-  --bg:        #080d17;
-  --bg-card:   rgba(255,255,255,.05);
-  --bg-card2:  rgba(255,255,255,.08);
-  --border:    rgba(255,255,255,.09);
-  --border-hi: rgba(255,255,255,.16);
-  --text:      #dfe4f0;
-  --text-2:    #7d8ba3;
-  --text-3:    #48556b;
-  --a:         #7b6ef6;
-  --b:         #34d1bf;
-  --a-dim:     rgba(123,110,246,.20);
-  --b-dim:     rgba(52,209,191,.14);
-  --glow-a:    rgba(123,110,246,.32);
-  --glow-b:    rgba(52,209,191,.22);
-  --danger:    #ef4444;
-}
 
 body.light {
   --bg:        #f2f4f9;
@@ -148,8 +131,6 @@ body.light .nav { background: rgba(242,244,249,.72); }
 .theme-btn:hover { border-color: var(--border-hi); background: var(--a-dim); }
 
 .t-icon { position: absolute; width: 17px; height: 17px; stroke: var(--text-2); transition: opacity .28s, transform .28s; }
-body.dark  .t-icon--sun  { opacity: 0; transform: scale(.5) rotate(-20deg); }
-body.dark  .t-icon--moon { opacity: 1; transform: scale(1)  rotate(0deg); }
 body.light .t-icon--moon { opacity: 0; transform: scale(.5) rotate(20deg); }
 body.light .t-icon--sun  { opacity: 1; transform: scale(1)  rotate(0deg); }
 
@@ -500,7 +481,7 @@ input[type="file"]::file-selector-button:hover {
   margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--border);
 }
 
-/* DYNAMIC CARDS — Skills */
+/* DYNAMIC CARDS - Skills */
 .items-wrap { margin-top: 10px; }
 
 .skill-card {
@@ -528,7 +509,7 @@ input[type="file"]::file-selector-button:hover {
 }
 .rm-btn:hover { transform: scale(1.15); box-shadow: 0 4px 12px rgba(239,68,68,.4); }
 
-/* DYNAMIC CARDS — Projects */
+/* DYNAMIC CARDS - Projects */
 .items-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 
 .project-card {
@@ -716,7 +697,7 @@ input[type="file"]::file-selector-button:hover {
 }
 /* RESPONSIVE */
 
-/* ── Large Desktop (1200px+) ── */
+/* -- Large Desktop (1200px+) -- */
 @media (min-width: 1200px) {
   .wizard-wrap {
     max-width: 920px;
@@ -736,7 +717,7 @@ input[type="file"]::file-selector-button:hover {
   }
 }
 
-/* ── Desktop (901px – 1199px) ── */
+/* -- Desktop (901px - 1199px) -- */
 @media (max-width: 1199px) and (min-width: 901px) {
   .wizard-wrap {
     max-width: 860px;
@@ -752,7 +733,7 @@ input[type="file"]::file-selector-button:hover {
   }
 }
 
-/* ── Tablet Landscape (701px – 900px) ── */
+/* -- Tablet Landscape (701px - 900px) -- */
 @media (max-width: 900px) and (min-width: 701px) {
   .nav {
     padding: 0 24px;
@@ -849,7 +830,7 @@ input[type="file"]::file-selector-button:hover {
   }
 }
 
-/* ── Tablet Portrait (561px – 700px) ── */
+/* -- Tablet Portrait (561px - 700px) -- */
 @media (max-width: 700px) and (min-width: 561px) {
   .nav {
     padding: 0 20px;
@@ -966,7 +947,7 @@ input[type="file"]::file-selector-button:hover {
   }
 }
 
-/* ── Mobile (max 560px) ── */
+/* -- Mobile (max 560px) -- */
 @media (max-width: 560px) {
   .nav {
     padding: 0 16px;
@@ -1270,7 +1251,7 @@ input[type="file"]::file-selector-button:hover {
     border-radius: 14px;
   }
 
-  /* Background — mobile pe halka karo */
+  /* Background - mobile pe halka karo */
   .fs--l1, .fs--l2,
   .fs--r1, .fs--r2, .fs--r3 {
     display: none;
@@ -1287,7 +1268,7 @@ input[type="file"]::file-selector-button:hover {
   }
 }
 
-/* ── Small Mobile (max 380px) ── */
+/* -- Small Mobile (max 380px) -- */
 @media (max-width: 380px) {
   .wizard-wrap {
     width: 98%;
@@ -1336,7 +1317,7 @@ input[type="file"]::file-selector-button:hover {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* ── Phase 3: autosave, import, AI, customization, reorder ── */
+/* -- Phase 3: autosave, import, AI, customization, reorder -- */
 .autosave-status { display:flex; align-items:center; gap:10px; justify-content:center; margin-top:8px; font-size:12.5px; color:var(--text-3); min-height:18px; }
 .autosave-status.is-error { color:var(--danger); }
 .autosave-retry { border:1px solid var(--danger); background:transparent; color:var(--danger); border-radius:999px; padding:3px 12px; font-size:12px; cursor:pointer; font-family:inherit; }

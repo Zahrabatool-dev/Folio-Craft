@@ -98,7 +98,7 @@
     else el.style.display = "none";
   }
 
-  /* RENDER — called on load AND on postMessage */
+  /* RENDER - called on load AND on postMessage */
   function render(d) {
     const name  = d.fullname || d.fullName || d.name || "Your Name";
     const title = d.title || d.profession || "Professional Title";
@@ -204,7 +204,7 @@
         : `<p style="color:rgba(255,255,255,0.4);font-size:14px">No experience added.</p>`;
     }
 
-    /* ── Education ── */
+    /* -- Education -- */
     const eduTl = document.getElementById("educationTimeline");
     if (eduTl) {
       eduTl.innerHTML = education.length
@@ -247,7 +247,7 @@
     }, 400);
   }
 
-  /*  CANVAS — animated star field */
+  /*  CANVAS - animated star field */
   function initCanvas() {
     const canvas = document.getElementById("bgCanvas");
     if (!canvas) return;

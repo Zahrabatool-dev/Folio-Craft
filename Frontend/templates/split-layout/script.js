@@ -94,7 +94,7 @@
   let d = {};
   try { d = JSON.parse(localStorage.getItem('portfolioData') || '{}'); } catch(e) {}
 
-  /* STEP 1 — PERSONAL INFORMATION */
+  /* STEP 1 - PERSONAL INFORMATION */
   const name  = d.fullname || d.fullName || d.name || 'Your Name';
   const title = d.title || d.profession || 'Professional Title';
   const bio   = d.bio   || '';
@@ -122,7 +122,7 @@
   // mark year
   setText('markYear', new Date().getFullYear());
 
-  // about hero bg watermark — first name
+  // about hero bg watermark - first name
   const firstWord = name.split(' ')[0].toUpperCase();
   setText('bgName', firstWord);
 
@@ -150,7 +150,7 @@
   setText('statExp',      experience.length);
   setText('statEdu',      education.length);
 
-  /* STEP 4 — SOCIAL MEDIA */
+  /* STEP 4 - SOCIAL MEDIA */
   setHref('sbLinkedin',  d.linkedin);
   setHref('sbGithub',    d.github_social);
   setHref('sbInstagram', d.instagram);
@@ -172,7 +172,7 @@
   setHref('footerGithub',    d.github_social);
   setHref('footerInstagram', d.instagram);
 
-  /* STEP 2 — SKILLS (grouped by category) */
+  /* STEP 2 - SKILLS (grouped by category) */
   const skillsByCatEl = $('skillsByCategory');
 
   if (skillsByCatEl) {
@@ -206,7 +206,7 @@
     }
   }
 
-  /* STEP 2 — PROJECTS */
+  /* STEP 2 - PROJECTS */
   const projListEl = $('projectsList');
 
   if (projListEl) {
@@ -238,7 +238,7 @@
       projListEl.innerHTML = `<p style="color:var(--text-light);font-size:14px;">No projects added yet.</p>`;
     }
   }
-/* STEP 3 — EXPERIENCE */
+/* STEP 3 - EXPERIENCE */
   const expEl = $('experienceTimeline');
 
   if (expEl) {
@@ -259,7 +259,7 @@
     }
   }
 
-  /* STEP 3 — EDUCATION */
+  /* STEP 3 - EDUCATION */
   const eduEl = $('educationGrid');
 
   if (eduEl) {
@@ -279,7 +279,7 @@
     }
   }
 
-  /* SCROLL SPY — highlight active nav link */
+  /* SCROLL SPY - highlight active nav link */
   const mainContent  = $('mainContent');
   const navLinks     = document.querySelectorAll('.sb-nav-link');
   const sections     = document.querySelectorAll('.content-section[data-section]');

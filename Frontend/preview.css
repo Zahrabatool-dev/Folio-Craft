@@ -1,10 +1,10 @@
 /* CSS Variables */
 :root {
-  --bg:     #0b0f1a;
-  --panel:  rgba(255, 255, 255, .06);
-  --stroke: rgba(255, 255, 255, .10);
-  --text:   rgba(255, 255, 255, .92);
-  --muted:  rgba(255, 255, 255, .55);
+  --bg:     #f2f4f9;
+  --panel:  rgba(255, 255, 255, .88);
+  --stroke: rgba(0, 0, 0, .10);
+  --text:   #0f1623;
+  --muted:  #556070;
   --accent: #6366f1;
   --green:  #22c55e;
   --red:    #ef4444;
@@ -38,7 +38,7 @@ body {
   justify-content: space-between;
   padding: 14px 20px;
   backdrop-filter: blur(16px);
-  background: rgba(10, 14, 26, .60);
+  background: rgba(255, 255, 255, .78);
   border-bottom: 1px solid var(--stroke);
 }
 
@@ -82,7 +82,7 @@ body {
   justify-content: flex-end;
 }
 
-/* BUTTONS — Base */
+/* BUTTONS - Base */
 .btn {
   position: relative;
   overflow: hidden;
@@ -92,7 +92,7 @@ body {
   padding: 9px 16px;
   border: 1px solid var(--stroke);
   border-radius: 10px;
-  background: rgba(255, 255, 255, .06);
+  background: rgba(255, 255, 255, .85);
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
@@ -113,7 +113,7 @@ body {
   position: absolute;
   top: -50%; left: -60%;
   width: 40%; height: 200%;
-  background: rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .35);
   transform: skewX(-20deg);
   transition: left .5s ease;
   pointer-events: none;
@@ -129,22 +129,22 @@ body {
 
 /* Ghost */
 .btn.ghost {
-  background: rgba(255, 255, 255, .05);
-  border-color: rgba(255, 255, 255, .15);
-  color: rgba(255, 255, 255, .75);
+  background: rgba(255, 255, 255, .85);
+  border-color: rgba(0, 0, 0, .14);
+  color: #334155;
 }
-.btn.ghost::after { background: rgba(255, 255, 255, .10); }
+.btn.ghost::after { background: rgba(91, 77, 232, .08); }
 .btn.ghost:hover:not(:disabled) {
   transform: translateY(-2px) scale(1.01);
-  background: rgba(255, 255, 255, .09);
-  border-color: rgba(255, 255, 255, .28);
-  color: rgba(255, 255, 255, .95);
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, .24);
+  color: #0f1623;
 }
 .btn.ghost:active:not(:disabled) {
   transform: translateY(0) scale(.98);
 }
 
-/* Primary — Download ZIP */
+/* Primary - Download ZIP */
 .btn.primary {
   background: linear-gradient(135deg, rgba(99,102,241,.9), rgba(139,92,246,.85));
   border-color: rgba(99, 102, 241, .4);
@@ -228,7 +228,7 @@ body {
   box-shadow: 0 2px 8px rgba(34,197,94,.3);
 }
 
-/* Download button — SVG icon left-aligned */
+/* Download button - SVG icon left-aligned */
 .btn .icon {
   display: inline-flex;
   align-items: center;
@@ -334,8 +334,8 @@ body {
 .note {
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  background: rgba(0, 0, 0, .2);
+  border: 1px solid rgba(0, 0, 0, .10);
+  background: rgba(255, 255, 255, .7);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
@@ -345,13 +345,13 @@ body {
 .note.success {
   border-color: rgba(34, 197, 94, .3);
   background: rgba(34, 197, 94, .07);
-  color: #86efac;
+  color: #15803d;
 }
 
 .note.error {
   border-color: rgba(239, 68, 68, .3);
   background: rgba(239, 68, 68, .07);
-  color: #fca5a5;
+  color: #b91c1c;
 }
 
 /* DEPLOY TIPS */
@@ -368,7 +368,7 @@ body {
   padding: 10px 12px;
   border: 1px solid var(--stroke);
   border-radius: 10px;
-  background: rgba(255, 255, 255, .03);
+  background: rgba(255, 255, 255, .65);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -397,7 +397,7 @@ body {
   overflow: hidden;
   border: 1px solid var(--stroke);
   border-radius: 18px;
-  background: rgba(255, 255, 255, .03);
+  background: rgba(255, 255, 255, .65);
 }
 
 /* Loading overlay */
@@ -423,7 +423,7 @@ body {
 .frame-loader .big-spin {
   width: 40px;
   height: 40px;
-  border: 3px solid rgba(255, 255, 255, .1);
+  border: 3px solid rgba(0, 0, 0, .10);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin .8s linear infinite;
@@ -464,7 +464,7 @@ iframe {
   }
 }
 
-/* Desktop (981px – 1199px) */
+/* Desktop (981px - 1199px) */
 @media (max-width: 1199px) and (min-width: 981px) {
   .layout {
     grid-template-columns: 300px 1fr;
@@ -476,7 +476,7 @@ iframe {
   }
 }
 
-/* Tablet Landscape (769px – 980px) */
+/* Tablet Landscape (769px - 980px) */
 @media (max-width: 980px) and (min-width: 769px) {
   .topbar {
     padding: 12px 16px;
@@ -541,7 +541,7 @@ iframe {
   }
 }
 
-/* Tablet Portrait (561px – 768px) */
+/* Tablet Portrait (561px - 768px) */
 @media (max-width: 768px) and (min-width: 561px) {
   .topbar {
     padding: 10px 14px;
@@ -787,8 +787,8 @@ iframe {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* ── Phase 2: QR preview modal ──
-   Matches the dark preview design (share/alert modals in preview.js).
+/* -- Phase 2: QR preview modal --
+   Matches the light preview design (share/alert modals in preview.js).
    QR image is a local canvas dataURL; nothing is fetched. */
 .qr-modal-overlay {
   position: fixed;
@@ -798,7 +798,7 @@ iframe {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 11, 20, .75);
+  background: rgba(15, 20, 35, .45);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -813,10 +813,10 @@ iframe {
   overflow-y: auto;
   padding: 28px 26px 24px;
   text-align: center;
-  background: rgba(15, 20, 35, .97);
+  background: rgba(255, 255, 255, .98);
   border: 1px solid var(--stroke);
   border-radius: 20px;
-  box-shadow: 0 32px 64px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
 }
 
 .qr-modal::before {
@@ -839,8 +839,8 @@ iframe {
   justify-content: center;
   border: 1px solid var(--stroke);
   border-radius: 10px;
-  background: rgba(255, 255, 255, .05);
-  color: rgba(255, 255, 255, .6);
+  background: rgba(15, 20, 35, .05);
+  color: rgba(15, 20, 35, .6);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -848,8 +848,8 @@ iframe {
 }
 
 .qr-modal-close:hover {
-  background: rgba(255, 255, 255, .1);
-  color: #fff;
+  background: rgba(15, 20, 35, .10);
+  color: #0f1623;
 }
 
 .qr-modal-title {

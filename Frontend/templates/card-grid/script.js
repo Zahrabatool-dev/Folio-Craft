@@ -109,7 +109,7 @@
   if (el('heroLocation'))  el('heroLocation').textContent = D.location || 'Open to Work';
   if (el('heroEmailTag'))  el('heroEmailTag').textContent = D.email  ? '📧 ' + D.email  : '';
   if (el('heroPhoneTag'))  el('heroPhoneTag').textContent = D.phone  ? '📞 ' + D.phone  : '';
-  if (el('fcLocation'))    el('fcLocation').querySelector('.fc-txt').textContent = D.location || '—';
+  if (el('fcLocation'))    el('fcLocation').querySelector('.fc-txt').textContent = D.location || '-';
 
   set('aboutDescription',  D.description);
   set('aboutSkillsSummary',D.skills_summary);

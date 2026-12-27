@@ -260,13 +260,13 @@
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   }
-  function set(id, val, fb = "—") {
+  function set(id, val, fb = "-") {
     const el = document.getElementById(id);
     if (el) el.textContent = val || fb;
   }
   function padNum(n) { return String(n).padStart(2, "0"); }
 
-  /* ── NAV & HERO ── */
+  /* -- NAV & HERO -- */
   const nameUpper = (data.fullname || "UNKNOWN").toUpperCase();
   set("navBrand",  nameUpper);
   set("footerName", data.fullname);
@@ -295,13 +295,13 @@
 
   /* Data readout */
   const drEmail = document.getElementById("drEmail");
-  if (drEmail) drEmail.querySelector(".dr-value").textContent = data.email || "—";
+  if (drEmail) drEmail.querySelector(".dr-value").textContent = data.email || "-";
 
   const drPhone = document.getElementById("drPhone");
-  if (drPhone) drPhone.querySelector(".dr-value").textContent = data.phone || "—";
+  if (drPhone) drPhone.querySelector(".dr-value").textContent = data.phone || "-";
 
   const drLoc = document.getElementById("drLocation");
-  if (drLoc) drLoc.querySelector(".dr-value").textContent = data.location || "—";
+  if (drLoc) drLoc.querySelector(".dr-value").textContent = data.location || "-";
 
   /* Metrics */
   const mcSkills = document.getElementById("mcSkills");

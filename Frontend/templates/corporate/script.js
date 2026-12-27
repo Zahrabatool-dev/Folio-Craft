@@ -74,7 +74,7 @@
   } catch (e) { /* leave data as-is; template guards handle it */ }
 })();
 
-/* CORPORATE PORTFOLIO — script.js*/
+/* CORPORATE PORTFOLIO - script.js*/
 
 (function () {
 
@@ -90,7 +90,7 @@
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
     }[s]));
   }
-  function setText(id, val, fb = "—") {
+  function setText(id, val, fb = "-") {
     const el = document.getElementById(id);
     if (el) el.textContent = val || fb;
   }
@@ -268,7 +268,7 @@
     }
   };
 
-  /* SCROLL — animate skill bars */
+  /* SCROLL - animate skill bars */
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {

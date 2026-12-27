@@ -168,7 +168,7 @@
   const name  = data.fullname || data.fullName || data.name || "Portfolio";
   const title = data.title || data.profession || data.role || "";
 
-  document.title = name + (title ? " — " + title : "");
+  document.title = name + (title ? " - " + title : "");
   const logoName = $("navLogoName");
   if (logoName) logoName.textContent = (name.split(" ")[0] || "Portfolio");
   const footerName = $("footerName");

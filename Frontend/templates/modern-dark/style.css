@@ -35,7 +35,7 @@ body {
 img { max-width: 100%; display: block; }
 a { text-decoration: none; color: inherit; }
 
-/* CURSOR (hidden — use system) */
+/* CURSOR (hidden - use system) */
 .cursor, .cursor-trail { display: none !important; }
 * { cursor: auto; }
 a, button, [onclick], input, select, textarea, label { cursor: pointer !important; }
@@ -481,7 +481,7 @@ a, button, [onclick], input, select, textarea, label { cursor: pointer !importan
   50%       { width: 52px; opacity: 1; }
 }
 
-/* SECTIONS — shared */
+/* SECTIONS - shared */
 .section {
   position: relative;
   z-index: 1;
@@ -908,7 +908,7 @@ a, button, [onclick], input, select, textarea, label { cursor: pointer !importan
 .projects-grid .reveal:nth-child(2) { transition-delay: 0.08s; }
 .projects-grid .reveal:nth-child(3) { transition-delay: 0.16s; }
 
-/* RESPONSIVE — tablet (≤1100px) */
+/* RESPONSIVE - tablet (≤1100px) */
 @media (max-width: 1100px) {
   .hero {
     grid-template-columns: 1fr;
@@ -929,7 +929,7 @@ a, button, [onclick], input, select, textarea, label { cursor: pointer !importan
   .timeline-wrap { grid-template-columns: 1fr; gap: 40px; }
 }
 
-/* RESPONSIVE — mobile (≤768px) */
+/* RESPONSIVE - mobile (≤768px) */
 @media (max-width: 768px) {
   :root {
     --nav-h: 60px;
@@ -961,11 +961,11 @@ a, button, [onclick], input, select, textarea, label { cursor: pointer !importan
   /* Timeline */
   .timeline-item:hover { transform: none; }
 
-  /* Float tags — hide on small screens */
+  /* Float tags - hide on small screens */
   .float-tag { display: none; }
 }
 
-/* RESPONSIVE — small mobile (≤480px) */
+/* RESPONSIVE - small mobile (≤480px) */
 @media (max-width: 480px) {
   .about-stats { grid-template-columns: 1fr 1fr; }
   .hero-cta { flex-direction: column; align-items: center; }

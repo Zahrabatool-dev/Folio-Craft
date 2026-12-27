@@ -1,29 +1,15 @@
 
 'use strict';
 
-/* ---- THEME ---- */
-const THEME_KEY = 'fc_theme';
-
-function applyTheme(t) {
-  document.body.classList.remove('light', 'dark');
-  document.body.classList.add(t);
-  localStorage.setItem(THEME_KEY, t);
-}
-
-function toggleTheme() {
-  applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
-}
-
-// restore saved preference
-const saved = localStorage.getItem(THEME_KEY);
-if (saved === 'light' || saved === 'dark') applyTheme(saved);
-
-document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+/* Light theme only */
+document.body.classList.remove('dark');
+document.body.classList.add('light');
+try { localStorage.setItem('fc_theme', 'light'); } catch (e) {}
 
 /* ---- CTA ---- */
 document.getElementById('getStartedBtn').addEventListener('click', () => {
   if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
-    // Already logged in — dashboard pe bhejo
+    // Already logged in - dashboard pe bhejo
     window.location.href = 'dashboard.html';
     return;
   }
@@ -137,7 +123,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
 
   if (!overlay) return;
 
-  // ── Sliding tab indicator ──
+  // -- Sliding tab indicator --
   // Modal starts display:none (offsetWidth would be 0), so position the
   // indicator after the modal is shown and on every tab switch.
   function moveAuthIndicator(activeTabEl) {
@@ -146,7 +132,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     tabIndicator.style.transform = 'translateX(' + (activeTabEl.offsetLeft - 4) + 'px)';
   }
 
-  // ── Modal Open/Close ──
+  // -- Modal Open/Close --
   function showModal() {
     overlay.style.display = 'flex';
     requestAnimationFrame(function() {
@@ -161,7 +147,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     overlay.style.display = 'none';
   }
 
-  // ── Tab Switch ──
+  // -- Tab Switch --
   function switchTab(tab) {
     loginTab.classList.toggle('active', tab === 'login');
     registerTab.classList.toggle('active', tab === 'register');
@@ -171,7 +157,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     clearMessage();
   }
 
-  // ── Messages ──
+  // -- Messages --
   function showMessage(msg, type = 'error') {
     msgBox.textContent   = msg;
     msgBox.className     = 'auth-message ' + type + ' show';
@@ -184,7 +170,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     }
   }
 
-  // ── Submit button loading spinner ──
+  // -- Submit button loading spinner --
   function setBtnLoading(btn, loading) {
     if (!btn) return;
     btn.disabled = loading;
@@ -195,7 +181,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     msgBox.style.display = 'none';
   }
 
-  // ── Nav Update ──
+  // -- Nav Update --
   function updateNav() {
     const user = window.FolioAPI && window.FolioAPI.getCurrentUser();
     if (user && window.FolioAPI.isLoggedIn()) {
@@ -215,7 +201,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
   });
 });
 
-  // ── Button Events ──
+  // -- Button Events --
   navLoginBtn.addEventListener('click', showModal);
   closeBtn.addEventListener('click', hideModal);
   overlay.addEventListener('click', function(e) {
@@ -228,7 +214,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     updateNav();
   });
 
-  // ── Login Submit ──
+  // -- Login Submit --
   loginForm.addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn   = document.getElementById('loginSubmit');
@@ -240,7 +226,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
       const loginData = await window.FolioAPI.login(email, pass);
       const lu = loginData.user || {};
       showMessage(lu.verificationRequired && !lu.isVerified
-        ? 'Logged in! Please verify your email to publish — check your inbox for the verification link.'
+        ? 'Logged in! Please verify your email to publish - check your inbox for the verification link.'
         : 'Logged in!', 'success');
       updateNav();
       setTimeout(function() {
@@ -253,7 +239,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     }
   });
 
-  // ── Register Submit ──
+  // -- Register Submit --
   registerForm.addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn   = document.getElementById('registerSubmit');
@@ -265,7 +251,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     try {
       const regData = await window.FolioAPI.register(name, email, pass);
       showMessage(regData.message ||
-        'Account created! We sent a verification email — please click the link in it to verify your account before publishing.',
+        'Account created! We sent a verification email - please click the link in it to verify your account before publishing.',
         'success');
       updateNav();
       setTimeout(function() {
@@ -278,7 +264,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     }
   });
 
-  // ── Init ──
+  // -- Init --
   updateNav();
   window.showAuthModal = showModal;
   document.addEventListener('fc:session-updated', updateNav);
@@ -324,7 +310,7 @@ document.querySelectorAll('.google-login-btn').forEach((btn) => {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
-  // ── Show/Hide Password ──
+  // -- Show/Hide Password --
 const eyeOpen = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
   <circle cx="12" cy="12" r="3"/>
@@ -352,7 +338,7 @@ document.getElementById('regEyeBtn')?.addEventListener('click', function() {
   togglePassword('regPassword', this);
 });
 
-// ── Password Strength (Register) ──
+// -- Password Strength (Register) --
 document.getElementById('regPassword')?.addEventListener('input', function() {
   const val  = this.value;
   const wrap = document.getElementById('regStrengthWrap');
@@ -384,7 +370,7 @@ document.getElementById('regPassword')?.addEventListener('input', function() {
   text.style.color      = level.color;
 });
 
-// ── Forgot Password ──
+// -- Forgot Password --
 document.getElementById('forgotBtn')?.addEventListener('click', function() {
   const email = document.getElementById('loginEmail').value.trim();
 

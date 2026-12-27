@@ -1,6 +1,6 @@
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
-/* ── TOKENS ── */
+/* -- TOKENS -- */
 body.light {
   --bg:           #f0f2f8;
   --bg-card:      rgba(255,255,255,.97);
@@ -21,25 +21,6 @@ body.light {
   --shadow-hover: 0 12px 36px rgba(91,77,232,.14);
 }
 
-body.dark {
-  --bg:           #07090f;
-  --bg-card:      rgba(255,255,255,.04);
-  --bg-card-2:    rgba(255,255,255,.07);
-  --border:       rgba(255,255,255,.08);
-  --border-hi:    rgba(255,255,255,.15);
-  --text:         #dfe4f0;
-  --text-2:       #7d8ba3;
-  --text-3:       #48556b;
-  --a:            #7b6ef6;
-  --b:            #34d1bf;
-  --a-dim:        rgba(123,110,246,.12);
-  --a-dim-hi:     rgba(123,110,246,.22);
-  --glow-a:       rgba(123,110,246,.28);
-  --sidebar-bg:   rgba(10,14,24,.99);
-  --shadow:       0 1px 3px rgba(0,0,0,.2), 0 4px 16px rgba(0,0,0,.15);
-  --shadow-md:    0 4px 20px rgba(0,0,0,.3);
-  --shadow-hover: 0 12px 36px rgba(123,110,246,.18);
-}
 
 body {
   font-family: 'Instrument Sans', system-ui, sans-serif;
@@ -341,8 +322,6 @@ body {
 }
 body.light .t-icon--sun  { opacity: 1; transform: rotate(0deg) scale(1); }
 body.light .t-icon--moon { opacity: 0; transform: rotate(90deg) scale(0.4); }
-body.dark  .t-icon--moon { opacity: 1; transform: rotate(0deg) scale(1); }
-body.dark  .t-icon--sun  { opacity: 0; transform: rotate(-90deg) scale(0.4); }
 
 /* User avatar */
 .user-avatar {
@@ -426,10 +405,6 @@ body.dark  .t-icon--sun  { opacity: 0; transform: rotate(-90deg) scale(0.4); }
 .stat-icon-wrap--purple { background: rgba(139,92,246,.10); color: #8b5cf6; }
 .stat-icon-wrap--orange { background: rgba(249,115,22,.10); color: #f97316; }
 
-body.dark .stat-icon-wrap--blue   { background: rgba(123,110,246,.15); color: #7b6ef6; }
-body.dark .stat-icon-wrap--green  { background: rgba(52,209,191,.13);  color: #34d1bf; }
-body.dark .stat-icon-wrap--purple { background: rgba(167,139,250,.13); color: #a78bfa; }
-body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #fb923c; }
 
 /* Stat info */
 .stat-info {
@@ -819,7 +794,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
   max-width: 280px;
 }
 
-/* ── ANALYTICS ── */
+/* -- ANALYTICS -- */
 .an-charts-grid {
   display: grid;
   grid-template-columns: 2fr 1fr;
@@ -909,7 +884,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
   }
 }
 
-/* Desktop (1101px – 1399px) */
+/* Desktop (1101px - 1399px) */
 @media (max-width: 1399px) and (min-width: 1101px) {
   .stats-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -936,7 +911,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
   }
 }
 
-/* Tablet (769px – 1099px) */
+/* Tablet (769px - 1099px) */
 @media (max-width: 1099px) and (min-width: 769px) {
   .sidebar {
     width: 220px;
@@ -1022,7 +997,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
 
 /* Mobile Landscape + Tablet Portrait (max 768px) */
 @media (max-width: 768px) {
-  /* Sidebar — off canvas */
+  /* Sidebar - off canvas */
   .sidebar {
     width: 260px;
     transform: translateX(-100%);
@@ -1460,7 +1435,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* ── MESSAGES / INBOX ── */
+/* -- MESSAGES / INBOX -- */
 .msg-unread-badge { width: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; }
 .messages-list { display: flex; flex-direction: column; gap: 12px; }
 .msg-empty { padding: 48px 20px; }
@@ -1495,7 +1470,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
 }
 .msg-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 
-/* ── EMAIL VERIFICATION BANNER ── */
+/* -- EMAIL VERIFICATION BANNER -- */
 .verify-banner {
   display: flex; align-items: center; justify-content: space-between;
   gap: 16px; flex-wrap: wrap;
@@ -1514,7 +1489,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
 .verify-resend-btn { white-space: nowrap; }
 .verify-resend-btn:disabled { opacity: .6; cursor: wait; }
 
-/* ── USERNAME / PUBLIC LINK SETTINGS ── */
+/* -- USERNAME / PUBLIC LINK SETTINGS -- */
 .settings-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -1551,7 +1526,7 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
 .username-status--ok { color: #16a34a; }
 .username-status--error { color: #dc2626; }
 
-/* ── VERSION HISTORY MODAL ── */
+/* -- VERSION HISTORY MODAL -- */
 .versions-overlay {
   position: fixed; inset: 0; z-index: 9999;
   background: rgba(0,0,0,.65);

@@ -6,22 +6,6 @@
 }
 
 /* ---- DESIGN TOKENS ---- */
-body.dark {
-  --bg:        #080d17;
-  --bg-card:   rgba(255,255,255,.05);
-  --border:    rgba(255,255,255,.09);
-  --border-hi: rgba(255,255,255,.18);
-  --text:      #dfe4f0;
-  --text-2:    #7d8ba3;
-  --text-3:    #48556b;
-
-  --a:         #7b6ef6;
-  --b:         #34d1bf;
-  --a-dim:     rgba(123,110,246,.22);
-  --b-dim:     rgba(52,209,191,.15);
-  --glow-a:    rgba(123,110,246,.35);
-  --glow-b:    rgba(52,209,191,.25);
-}
 
 body.light {
   --bg:        #f2f4f9;
@@ -283,8 +267,6 @@ body.light .nav {
   transition: opacity .28s, transform .28s;
 }
 
-body.dark  .t-icon--sun  { opacity: 0; transform: scale(.5) rotate(-20deg); }
-body.dark  .t-icon--moon { opacity: 1; transform: scale(1)  rotate(0deg); }
 body.light .t-icon--moon { opacity: 0; transform: scale(.5) rotate(20deg); }
 body.light .t-icon--sun  { opacity: 1; transform: scale(1)  rotate(0deg); }
 
@@ -508,7 +490,7 @@ body.light .t-icon--sun  { opacity: 1; transform: scale(1)  rotate(0deg); }
   flex: none !important;
 }
 
-/* ── WHY FOLIOCRAFT SECTION ── */
+/* -- WHY FOLIOCRAFT SECTION -- */
 .why-section {
   position: relative;
   z-index: 1;
@@ -604,24 +586,18 @@ body.light .t-icon--sun  { opacity: 1; transform: scale(1)  rotate(0deg); }
 
 /* SVG color classes for light/dark */
 .feat-bg--violet { fill: #eeedfe; }
-body.dark .feat-bg--violet { fill: rgba(123,110,246,.15); }
 
 .feat-bg--teal { fill: #e1f5ee; }
-body.dark .feat-bg--teal { fill: rgba(52,209,191,.12); }
 
 .feat-track { fill: #cec8f6; }
-body.dark .feat-track { fill: rgba(123,110,246,.35); }
 
 .feat-step--done { fill: var(--a); }
 .feat-step--active-ring { stroke: var(--a); }
 .feat-step--active-dot  { fill: var(--a); }
 .feat-step--upcoming-ring { stroke: #cec8f6; }
-body.dark .feat-step--upcoming-ring { stroke: rgba(123,110,246,.35); }
 .feat-step--upcoming-dot { fill: #cec8f6; }
-body.dark .feat-step--upcoming-dot { fill: rgba(123,110,246,.35); }
 
 .feat-label { fill: #534ab7; }
-body.dark .feat-label { fill: #9b8ff8; }
 
 /* Palette spinner animation */
 .pal-spin {
@@ -672,7 +648,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── AUTH MODAL — enhanced ── */
+/* -- AUTH MODAL - enhanced -- */
 .auth-overlay {
   position: fixed;
   inset: 0;
@@ -732,7 +708,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .logo-mark-sm .ring--inner { stroke: var(--b); animation: spinCCW 36s linear infinite; }
 .logo-mark-sm .core { fill: var(--a); }
 
-/* ── Tabs with sliding indicator ── */
+/* -- Tabs with sliding indicator -- */
 .auth-tabs {
   position: relative;
   display: flex;
@@ -803,7 +779,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-/* ── Icon-prefixed inputs ── */
+/* -- Icon-prefixed inputs -- */
 .input-icon-wrap, .password-input-wrap {
   position: relative;
   display: flex;
@@ -1084,7 +1060,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   .hiw-steps::before { display: none; }
   .hiw-arrow { display: none; }
 }
-/* ── FAQ SECTION ── */
+/* -- FAQ SECTION -- */
 .faq-section {
   position: relative;
   z-index: 1;
@@ -1175,7 +1151,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   border-top: 1px solid var(--border);
 }
 
-/* ── FOOTER ── */
+/* -- FOOTER -- */
 .footer {
   position: relative;
   z-index: 1;
@@ -1320,7 +1296,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   .footer-brand { grid-column: 1 / -1; }
 }
 
-/* ── SCROLL ANIMATIONS ── */
+/* -- SCROLL ANIMATIONS -- */
 
 /* Hero elements */
 .hero-kicker,
@@ -1340,7 +1316,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .hero-actions.visible { opacity: 1; transform: translateY(0); transition-delay: 1.05s; }
 .stat-row.visible     { opacity: 1; transform: translateY(0); transition-delay: 1.4s; }
 
-/* Feature cards — left to right */
+/* Feature cards - left to right */
 .feat-card {
   opacity: 0;
   transform: translateX(-70px);
@@ -1354,7 +1330,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .feat-card:nth-child(5) { transition-delay: 0.6s; }
 .feat-card:nth-child(6) { transition-delay: 0.75s; }
 
-/* How it works — left to right */
+/* How it works - left to right */
 .hiw-card {
   opacity: 0;
   transform: translateX(-70px);
@@ -1366,7 +1342,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .hiw-card:nth-child(3) { transition-delay: 0.4s; }
 .hiw-card:nth-child(4) { transition-delay: 0.6s; }
 
-/* Section headings — down to up */
+/* Section headings - down to up */
 .why-label,
 .why-title,
 .why-sub {
@@ -1378,7 +1354,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .why-title.visible { opacity: 1; transform: translateY(0); transition-delay: 0.2s; }
 .why-sub.visible   { opacity: 1; transform: translateY(0); transition-delay: 0.4s; }
 
-/* FAQ — down to up */
+/* FAQ - down to up */
 .faq-item {
   opacity: 0;
   transform: translateY(50px);
@@ -1391,7 +1367,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 .faq-item:nth-child(4) { transition-delay: 0.36s; }
 .faq-item:nth-child(5) { transition-delay: 0.48s; }
 
-/* Footer — down to up */
+/* Footer - down to up */
 .footer-brand,
 .footer-links-group {
   opacity: 0;
@@ -1412,7 +1388,7 @@ body.dark .feat-label { fill: #9b8ff8; }
 }
 /* RESPONSIVE */
 
-/* ── Large Desktop (1200px+) ── */
+/* -- Large Desktop (1200px+) -- */
 @media (min-width: 1200px) {
   .features {
     grid-template-columns: repeat(3, 1fr);
@@ -1430,7 +1406,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   }
 }
 
-/* ── Tablet Landscape (900px – 1199px) ── */
+/* -- Tablet Landscape (900px - 1199px) -- */
 @media (max-width: 1199px) and (min-width: 901px) {
   .features {
     grid-template-columns: repeat(2, 1fr);
@@ -1462,7 +1438,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   }
 }
 
-/* ── Tablet Portrait (601px – 900px) ── */
+/* -- Tablet Portrait (601px - 900px) -- */
 @media (max-width: 900px) and (min-width: 601px) {
   /* Nav */
   .nav {
@@ -1572,7 +1548,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   }
 }
 
-/* ── Mobile (max 600px) ── */
+/* -- Mobile (max 600px) -- */
 @media (max-width: 600px) {
   /* Nav */
   .nav {
@@ -1656,7 +1632,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   }
 
   /* Stat row */
-  /* ── Mobile FIX (ignore separators, show only 3 items) ── */
+  /* -- Mobile FIX (ignore separators, show only 3 items) -- */
 @media (max-width: 600px) {
   .stat-row {
     display: flex;
@@ -1803,7 +1779,7 @@ body.dark .feat-label { fill: #9b8ff8; }
     font-size: 14px;
   }
 
-  /* Background shapes — tone down on mobile */
+  /* Background shapes - tone down on mobile */
   .fs--l1, .fs--l2,
   .fs--r1, .fs--r2, .fs--r3 {
     display: none;
@@ -1867,7 +1843,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   }
 }
 
-/* ── Small Mobile (max 380px) ── */
+/* -- Small Mobile (max 380px) -- */
 @media (max-width: 380px) {
   .hero-heading {
     font-size: clamp(28px, 9vw, 38px);
@@ -1891,7 +1867,7 @@ body.dark .feat-label { fill: #9b8ff8; }
     font-size: 15px;
   }
 }
-/* ── Audit fixes ── */
+/* -- Audit fixes -- */
 /* Hero must not sit invisible: faster, subtler entrance */
 .hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row {
   /* Readable immediately, even before/without JS reveal: only a subtle
@@ -1937,7 +1913,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   .feat-card, .hiw-card { opacity: 1 !important; transform: none !important; }
 }
 
-/* ── Plain nav actions (Zahra design feedback) ──
+/* -- Plain nav actions (Zahra design feedback) --
    No colourful oval/pill around Login or Logout and no gradient fill:
    Login, Logout and the theme toggle are separate clean buttons with
    modest corners, aligned at the same height. Shared by index.html and
