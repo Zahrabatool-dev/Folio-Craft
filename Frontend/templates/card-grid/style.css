@@ -611,3 +611,8 @@ body {
   .nav-links a { font-size: 12px; }
   .nav, .navbar, .topnav { height: auto !important; flex-wrap: wrap; }
 }
+
+/* FolioCraft Phase 1: empty states + contact form status */
+.fc-empty-state { grid-column: 1 / -1; color: var(--muted); font-size: 14px;
+  padding: 24px; border: 1px dashed var(--border2); border-radius: 16px; text-align: center; }
+.fc-form-status { margin-top: 12px; font-size: 13px; text-align: center; color: var(--muted); }

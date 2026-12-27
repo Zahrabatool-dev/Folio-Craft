@@ -301,34 +301,194 @@
   document.querySelectorAll(".page-section").forEach(s => entryObs.observe(s));
 
 })();
-/* FolioCraft audit fix: contact form must not fake "message sent".
-   Compose a real email to the portfolio owner via the visitor's mail app. */
+/* FolioCraft Phase 1: contact form -> owner inbox when published,
+   mailto fallback when standalone (downloaded ZIP / preview).
+   Published share page passes shareId via postMessage and/or
+   localStorage 'foliocraftShareId'. No shareId = no network request. */
 (function () {
+  var shareIdFromMessage = '';
+  window.addEventListener('message', function (event) {
+    var d = event && event.data;
+    if (d && d.type === 'FOLIOCRAFT_DATA' && d.shareId != null && String(d.shareId).trim()) {
+      shareIdFromMessage = String(d.shareId).trim();
+    }
+  });
+
+  function getShareId() {
+    if (shareIdFromMessage) return shareIdFromMessage;
+    try {
+      var stored = localStorage.getItem('foliocraftShareId');
+      if (stored && stored.trim()) return stored.trim();
+    } catch (err) {}
+    var m = window.location.pathname.match(/\/p\/([^/?#]+)/);
+    if (m) {
+      try { return decodeURIComponent(m[1]); } catch (err) { return m[1]; }
+    }
+    return '';
+  }
+
+  function ownerEmail() {
+    try {
+      return (JSON.parse(localStorage.getItem('portfolioData') || '{}').email) || '';
+    } catch (err) { return ''; }
+  }
+
+  function statusEl(form) {
+    var el = form.querySelector('#formResp, #formSuccess, .fc-form-status');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'fc-form-status';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.style.marginTop = '12px';
+      el.style.fontSize = '13px';
+      el.style.textAlign = 'center';
+      form.appendChild(el);
+    } else {
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+    }
+    return el;
+  }
+
+  function setStatus(form, message, kind) {
+    var el = statusEl(form);
+    el.textContent = message;
+    el.style.display = 'block';
+    el.style.color = kind === 'error' ? '#d64545' : '';
+    if (el.id === 'formSuccess') {
+      el.style.background = kind === 'error' ? 'rgba(214,69,69,0.08)' : '';
+      el.style.borderColor = kind === 'error' ? 'rgba(214,69,69,0.25)' : '';
+    }
+    return el;
+  }
+
+  function mailtoUrl(email, name, from, message) {
+    var subject = 'Message from your portfolio' + (name ? ' - ' + name : '');
+    var body = message + (from ? '\n\nReply to: ' + from : '');
+    return 'mailto:' + encodeURIComponent(email) +
+      '?subject=' + encodeURIComponent(subject) +
+      '&body=' + encodeURIComponent(body);
+  }
+
+  function offerMailtoFallback(form, email, name, from, message) {
+    if (!email) return;
+    var el = statusEl(form);
+    el.appendChild(document.createTextNode(' '));
+    var a = document.createElement('a');
+    a.href = mailtoUrl(email, name, from, message);
+    a.textContent = 'Send via email instead';
+    a.style.color = 'inherit';
+    a.style.textDecoration = 'underline';
+    el.appendChild(a);
+  }
+
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form || form.tagName !== 'FORM') return;
     e.preventDefault();
     e.stopPropagation();
-    var email = '';
-    try {
-      email = (JSON.parse(localStorage.getItem('portfolioData') || '{}').email) || '';
-    } catch (err) {}
-    var nameEl = form.querySelector('[name="name"], input[type="text"]');
-    var fromEl = form.querySelector('[name="email"], input[type="email"]');
-    var msgEl  = form.querySelector('textarea');
-    var subject = 'Message from your portfolio' +
-      (nameEl && nameEl.value ? ' - ' + nameEl.value : '');
-    var body = (msgEl ? msgEl.value : '') +
-      (fromEl && fromEl.value ? '\n\nReply to: ' + fromEl.value : '');
-    if (email) {
-      window.location.href = 'mailto:' + encodeURIComponent(email) +
-        '?subject=' + encodeURIComponent(subject) +
-        '&body=' + encodeURIComponent(body);
-    } else {
-      alert('This portfolio has no contact email set. Please use the social links instead.');
+    if (form.dataset.fcSending === '1') return;
+
+    var nameEl = form.querySelector('#cName, #cfName, [name="name"], input[type="text"]');
+    var fromEl = form.querySelector('#cEmail, #cfEmail, [name="email"], input[type="email"]');
+    var subjEl = form.querySelector('#cSubject, #cfSubject, [name="subject"]');
+    var msgEl  = form.querySelector('#cMessage, #cfMessage, [name="message"], textarea');
+    var honeyEl = form.querySelector('[name="website"]');
+    var name = nameEl ? nameEl.value.trim() : '';
+    var from = fromEl ? fromEl.value.trim() : '';
+    var subjectLine = subjEl ? subjEl.value.trim() : '';
+    var message = msgEl ? msgEl.value.trim() : '';
+    var email = ownerEmail();
+
+    if (!name || !from || !message) {
+      setStatus(form, 'Please complete all required fields.', 'error');
+      return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
+      setStatus(form, 'Please enter a valid email address.', 'error');
+      return;
+    }
+
+    var shareId = getShareId();
+    if (!shareId) {
+      /* Standalone / preview: original mailto behaviour, no fetch. */
+      if (email) {
+        window.location.href = mailtoUrl(email, name, from, message);
+      } else {
+        alert('This portfolio has no contact email set. Please use the social links instead.');
+      }
+      return;
+    }
+
+    var fullMessage = subjectLine ? 'Subject: ' + subjectLine + '\n\n' + message : message;
+    var btn = form.querySelector('button[type="submit"], input[type="submit"], button');
+    var btnHtml = btn ? btn.innerHTML : '';
+    form.dataset.fcSending = '1';
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending\u2026'; }
+    setStatus(form, 'Sending\u2026', 'info');
+
+    function finish() {
+      form.dataset.fcSending = '';
+      if (btn) { btn.disabled = false; btn.innerHTML = btnHtml; }
+    }
+
+    fetch('https://folio-craft-two.vercel.app/api/public/contact/' + encodeURIComponent(shareId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name,
+        email: from,
+        message: fullMessage,
+        website: honeyEl ? honeyEl.value : ''
+      })
+    }).then(function (res) {
+      if (res.ok) {
+        finish();
+        form.reset();
+        setStatus(form, 'Message sent! I will get back to you soon.', 'success');
+        return null;
+      }
+      return res.json().catch(function () { return null; }).then(function (data) {
+        finish();
+        var msg = (data && typeof data.error === 'string' && data.error)
+          ? data.error
+          : 'Your message could not be sent. Please try again.';
+        setStatus(form, msg, 'error');
+        offerMailtoFallback(form, email, name, from, message);
+      });
+    }).catch(function () {
+      finish();
+      setStatus(form, 'Your message could not be sent. Please check your connection and try again.', 'error');
+      offerMailtoFallback(form, email, name, from, message);
+    });
   }, true);
   document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
     a.rel = 'noopener noreferrer';
+  });
+})();
+
+/* FolioCraft Phase 1: mobile menu (sidebar is hidden <=850px) */
+(function () {
+  var btn = document.getElementById('nmMenuBtn');
+  var sidebar = document.getElementById('sidebar');
+  if (!btn || !sidebar) return;
+  function close() {
+    sidebar.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Open navigation menu');
+  }
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var open = sidebar.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+  });
+  sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', close); });
+  document.addEventListener('click', function (e) {
+    if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== btn) close();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sidebar.classList.contains('open')) { close(); btn.focus(); }
   });
 })();

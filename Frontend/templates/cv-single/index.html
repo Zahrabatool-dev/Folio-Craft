@@ -20,13 +20,14 @@
 <!-- TOP NAV — slim pill -->
 <nav class="topnav">
   <span class="tn-name" id="tnName">Portfolio</span>
-  <div class="tn-links">
+  <div class="tn-links" id="tnLinks">
     <a href="#sidebar">Profile</a>
     <a href="#skills">Skills</a>
     <a href="#projects">Work</a>
     <a href="#experience">Career</a>
     <a href="#contact">Contact</a>
   </div>
+  <button class="tn-menu-btn" id="tnMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="tnLinks"><span></span><span></span><span></span></button>
   <a href="#contact" class="tn-cta">Hire Me</a>
 </nav>
 
@@ -212,21 +213,22 @@
           <div class="fcv-row">
             <div class="fcv-field">
               <label>Full Name</label>
-              <input type="text" placeholder="Your name"/>
+              <input type="text" name="name" placeholder="Your name"/>
             </div>
             <div class="fcv-field">
               <label>Email Address</label>
-              <input type="email" placeholder="your@email.com"/>
+              <input type="email" name="email" placeholder="your@email.com"/>
             </div>
           </div>
           <div class="fcv-field">
             <label>Subject</label>
-            <input type="text" placeholder="How can I help?"/>
+            <input type="text" name="subject" placeholder="How can I help?"/>
           </div>
           <div class="fcv-field">
             <label>Message</label>
-            <textarea placeholder="Your message..."></textarea>
+            <textarea name="message" placeholder="Your message..."></textarea>
           </div>
+          <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none"/>
           <button type="submit" class="btn-cv">Send Message →</button>
         </form>
       </div>

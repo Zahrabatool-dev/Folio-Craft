@@ -290,7 +290,7 @@ document.addEventListener('click', async (e) => {
 
 // Delete Portfolio
 async function deletePortfolio(id) {
-  const confirmed = await showConfirmModal('Delete this portfolio? This cannot be undone.');
+  const confirmed = await showConfirmModal('Delete this portfolio? This cannot be undone.', 'Delete');
 if (!confirmed) return;
 
   try {
@@ -319,7 +319,8 @@ let chartsRendered = false;
 document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e) {
   e.preventDefault();
 
-  const portfolioSection  = document.querySelector('.section:not(#analyticsSection)');
+  const portfolioSection  = document.querySelector('.section:not(#analyticsSection):not(#messagesSection)');
+  const messagesSection   = document.getElementById('messagesSection');
   const analyticsSection  = document.getElementById('analyticsSection');
 
   // Toggle
@@ -328,10 +329,12 @@ document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e
   if (isShowing) {
     analyticsSection.style.display = 'none';
     portfolioSection.style.display = '';
+    if (messagesSection) messagesSection.style.display = '';
     this.classList.remove('active');
     document.querySelector('.nav-item.active:not(#analyticsNavBtn)')?.classList.add('active');
   } else {
     portfolioSection.style.display  = 'none';
+    if (messagesSection) messagesSection.style.display = 'none';
     analyticsSection.style.display  = '';
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     this.classList.add('active');
@@ -459,3 +462,143 @@ async function renderAnalyticsCharts() {
     }
   });
 }
+// ── Messages / Inbox ──
+// GET /api/messages -> { success, messages: [...], unreadCount }
+// PATCH /api/messages/:id/read, DELETE /api/messages/:id
+// Uses the dashboard apiFetch helper (Bearer token; 401 -> login redirect).
+let inboxMessages = [];
+
+function updateUnreadBadges(unreadCount) {
+  const count = typeof unreadCount === 'number'
+    ? unreadCount
+    : inboxMessages.filter(m => !m.isRead).length;
+  const navBadge = document.getElementById('messagesNavBadge');
+  if (navBadge) {
+    navBadge.textContent = count > 99 ? '99+' : String(count);
+    navBadge.style.display = count > 0 ? '' : 'none';
+  }
+  const sectionBadge = document.getElementById('messagesUnreadBadge');
+  if (sectionBadge) {
+    sectionBadge.textContent = count + ' unread';
+    sectionBadge.style.display = count > 0 ? '' : 'none';
+  }
+}
+
+function renderMessages() {
+  const list = document.getElementById('messagesList');
+  if (!list) return;
+
+  if (!inboxMessages.length) {
+    list.innerHTML = `
+      <div class="empty-state msg-empty">
+        <div class="empty-state-icon">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+            <polyline points="22,6 12,13 2,6"/>
+          </svg>
+        </div>
+        <h3>No messages yet</h3>
+        <p>When someone contacts you through your published portfolio, their message will appear here.</p>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = inboxMessages.map(m => {
+    const email = String(m.senderEmail || '');
+    const emailHtml = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email)
+      ? `<a class="msg-email" href="mailto:${esc(email)}">${esc(email)}</a>`
+      : `<span class="msg-email">${esc(email)}</span>`;
+    const portfolioName = m.portfolio && typeof m.portfolio === 'object'
+      ? (m.portfolio.portfolioName || m.portfolio.fullname || m.portfolio.title || '')
+      : '';
+    return `
+    <article class="msg-card${m.isRead ? '' : ' msg-card--unread'}"
+             data-msg-id="${esc(m._id)}" ${m.isRead ? '' : 'title="Click to mark as read"'}>
+      <div class="msg-head">
+        <span class="msg-sender">${m.isRead ? '' : '<span class="msg-dot" aria-label="Unread"></span>'}${esc(m.senderName || 'Anonymous')}</span>
+        <span class="msg-date">${esc(m.createdAt ? formatDateTime(m.createdAt) : '')}</span>
+      </div>
+      <div class="msg-meta">${emailHtml}${portfolioName
+        ? `<span class="msg-portfolio">via ${esc(portfolioName)}</span>` : ''}</div>
+      <p class="msg-body">${esc(m.message || '')}</p>
+      <div class="msg-actions">
+        ${m.isRead ? '' : `<button class="btn-action" data-msg-read="${esc(m._id)}">Mark read</button>`}
+        <button class="btn-action btn-action--danger" data-msg-delete="${esc(m._id)}">Delete</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function loadMessages() {
+  const list = document.getElementById('messagesList');
+  try {
+    const data = await apiFetch('/messages');
+    inboxMessages = Array.isArray(data.messages) ? data.messages : [];
+    renderMessages();
+    updateUnreadBadges(typeof data.unreadCount === 'number' ? data.unreadCount : undefined);
+  } catch (err) {
+    // 401 already handled by apiFetch (clears auth + redirects to login).
+    console.error('Messages load error:', err);
+    if (list) list.innerHTML = `
+      <div class="empty-state msg-empty">
+        <h3>Could not load messages</h3>
+        <p>Please check your connection and try again.</p>
+        <button class="btn-primary" id="messagesRetryBtn">Retry</button>
+      </div>`;
+    document.getElementById('messagesRetryBtn')
+      ?.addEventListener('click', loadMessages);
+  }
+}
+
+async function markMessageRead(id) {
+  const msg = inboxMessages.find(m => String(m._id) === String(id));
+  if (!msg || msg.isRead) return;
+  msg.isRead = true; // optimistic; reverted on failure
+  renderMessages();
+  updateUnreadBadges();
+  try {
+    await apiFetch('/messages/' + encodeURIComponent(id) + '/read', { method: 'PATCH' });
+  } catch (err) {
+    msg.isRead = false;
+    renderMessages();
+    updateUnreadBadges();
+  }
+}
+
+async function deleteMessage(id) {
+  const confirmed = await showConfirmModal(
+    'Delete this message? This cannot be undone.', 'Delete');
+  if (!confirmed) return;
+  try {
+    await apiFetch('/messages/' + encodeURIComponent(id), { method: 'DELETE' });
+    inboxMessages = inboxMessages.filter(m => String(m._id) !== String(id));
+    renderMessages();
+    updateUnreadBadges();
+  } catch (err) {
+    alert('Failed to delete message. Please try again.');
+  }
+}
+
+document.getElementById('messagesList')?.addEventListener('click', (e) => {
+  const del = e.target.closest('[data-msg-delete]');
+  if (del) { deleteMessage(del.dataset.msgDelete); return; }
+  const read = e.target.closest('[data-msg-read]');
+  if (read) { markMessageRead(read.dataset.msgRead); return; }
+  if (e.target.closest('a')) return; // mailto link: don't mark read
+  const card = e.target.closest('[data-msg-id]');
+  if (card) markMessageRead(card.dataset.msgId);
+});
+
+// Sidebar Messages: leave Analytics view first if it is open, then scroll.
+document.getElementById('messagesNavBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  const analyticsSection = document.getElementById('analyticsSection');
+  if (analyticsSection && analyticsSection.style.display !== 'none') {
+    document.getElementById('analyticsNavBtn')?.click();
+  }
+  document.getElementById('messagesSection')
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+loadMessages();

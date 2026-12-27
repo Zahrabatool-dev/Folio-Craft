@@ -1030,3 +1030,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* FolioCraft Phase 1: mobile menu button + slide-in sidebar */
+.nm-menu-btn { display: none; }
+@media (max-width: 850px) {
+  .nm-menu-btn { display: flex; position: fixed; top: 16px; left: 16px; z-index: 300;
+    width: 48px; height: 48px; border: none; border-radius: 14px;
+    background: var(--base); box-shadow: var(--shadow-out); cursor: pointer;
+    flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+  .nm-menu-btn span { display: block; width: 20px; height: 2px; background: var(--text); border-radius: 2px; }
+  .sidebar { display: flex; transform: translateX(-110%); transition: transform .35s ease; }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { padding-top: 84px; }
+}

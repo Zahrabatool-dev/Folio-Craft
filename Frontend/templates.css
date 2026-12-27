@@ -1,0 +1,173 @@
+/* Templates gallery (templates.html) - sits on top of style.css tokens/nav/footer */
+
+.tpl-main {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 118px 24px 72px;
+}
+
+.tpl-head { text-align: center; margin-bottom: 44px; }
+
+.tpl-title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: clamp(34px, 5.5vw, 56px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  margin-bottom: 16px;
+}
+
+.tpl-sub {
+  max-width: 520px;
+  margin: 0 auto;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.tpl-get-started {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px var(--glow-a);
+  transition: transform .2s, box-shadow .2s;
+}
+
+.tpl-get-started:hover { transform: translateY(-1px); box-shadow: 0 8px 22px var(--glow-a); }
+.tpl-nav-login { text-decoration: none; white-space: nowrap; }
+
+.tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+}
+
+.tpl-gallery-card {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-card);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  scroll-margin-top: 88px; /* anchor jumps clear the fixed nav */
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+
+.tpl-gallery-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-hi);
+  box-shadow: 0 16px 40px var(--glow-a);
+}
+
+/* Scaled-down live preview: the iframe renders at 4x the card size
+   (desktop-width viewport) and is shrunk with a transform. */
+.tpl-preview {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.tpl-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 400%;
+  height: 400%;
+  border: none;
+  transform: scale(.25);
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.tpl-preview-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: transparent;
+  transition: background .25s ease;
+}
+
+.tpl-preview-overlay span {
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--a), var(--b));
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .25s ease, transform .25s ease;
+  box-shadow: 0 8px 24px var(--glow-a);
+}
+
+.tpl-preview-overlay:hover,
+.tpl-preview-overlay:focus-visible { background: rgba(8, 13, 23, .28); }
+
+.tpl-preview-overlay:hover span,
+.tpl-preview-overlay:focus-visible span { opacity: 1; transform: translateY(0); }
+
+.tpl-gallery-body { padding: 20px 22px 22px; }
+
+.tpl-gallery-body h2 {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  margin-bottom: 6px;
+}
+
+.tpl-gallery-body p {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+  margin-bottom: 16px;
+}
+
+.tpl-use-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hi);
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all .2s ease;
+}
+
+.tpl-use-btn:hover {
+  border-color: var(--a);
+  color: var(--a);
+  background: var(--a-dim);
+}
+
+.tpl-footer { position: relative; z-index: 1; }
+
+@media (max-width: 900px) {
+  .tpl-main { padding-top: 96px; }
+  /* Login + Get started + theme stay in .nav-right; drop Get started
+     first if space is tight, Login must remain reachable. */
+  .tpl-get-started { display: none; }
+}
+
+@media (max-width: 720px) {
+  .tpl-grid { grid-template-columns: 1fr; }
+  .tpl-main { padding-left: 16px; padding-right: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tpl-gallery-card, .tpl-preview-overlay, .tpl-preview-overlay span { transition: none; }
+}

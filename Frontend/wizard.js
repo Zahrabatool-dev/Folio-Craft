@@ -659,7 +659,8 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
     !model.experience.length && !model.education.length && !model.bio;
   if (isEmpty) {
     const proceed = await showConfirmModal(
-      'Your portfolio has no skills, projects, experience or bio yet. Generate it anyway?');
+      'Your portfolio has no skills, projects, experience or bio yet. Generate it anyway?',
+      'Generate');
     if (!proceed) return;
   }
 
@@ -758,7 +759,7 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
       list.querySelectorAll('.ps-item-delete').forEach(btn => {
         btn.addEventListener('click', async function(e) {
           e.stopPropagation();
-         const confirmed = await showConfirmModal('Delete this portfolio? This cannot be undone.');
+         const confirmed = await showConfirmModal('Delete this portfolio? This cannot be undone.', 'Delete');
 if (!confirmed) return;
 
           const id = this.dataset.id;

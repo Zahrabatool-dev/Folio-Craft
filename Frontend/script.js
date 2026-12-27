@@ -444,6 +444,21 @@ document.getElementById('footerDashboardBtn')?.addEventListener('click', functio
 
 /* ---- SCROLL ANIMATIONS ---- */
 (function() {
+  // Hero is above the fold: reveal on the next frame instead of waiting
+  // for the observer, so heading/body are never sitting faint on load.
+  requestAnimationFrame(() => {
+    document.querySelectorAll(
+      '.hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row'
+    ).forEach(el => el.classList.add('visible'));
+  });
+
+  const revealEls = document.querySelectorAll(
+    '.feat-card, .hiw-card, .faq-item, .why-label, .why-title, .why-sub, .footer-brand, .footer-links-group'
+  );
+  if (!('IntersectionObserver' in window)) {
+    revealEls.forEach(el => el.classList.add('visible'));
+    return;
+  }
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
@@ -453,7 +468,5 @@ document.getElementById('footerDashboardBtn')?.addEventListener('click', functio
     });
   }, { threshold: 0 });
 
-  document.querySelectorAll(
-    '.hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row, .feat-card, .hiw-card, .faq-item, .why-label, .why-title, .why-sub, .footer-brand, .footer-links-group'
-  ).forEach(el => observer.observe(el));
+  revealEls.forEach(el => observer.observe(el));
 })();

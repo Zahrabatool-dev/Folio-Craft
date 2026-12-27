@@ -180,6 +180,40 @@ body.light .nav {
   transform: translateX(-50%);
 }
 
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.nav-link {
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color .2s;
+}
+
+.nav-link:hover, .nav-link.active { color: var(--a); }
+
+/* Login/user + theme live here (not in .nav-center, which is hidden
+   at <=900px) so Login stays reachable on tablet/mobile. */
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.hero-templates-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--a);
+  text-decoration: none;
+}
+
+.hero-templates-link:hover { text-decoration: underline; }
+
 .logo {
   display: flex;
   align-items: center;
@@ -1874,13 +1908,18 @@ body.dark .feat-label { fill: #9b8ff8; }
 /* ── Audit fixes ── */
 /* Hero must not sit invisible: faster, subtler entrance */
 .hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row {
-  transform: translateY(18px);
-  transition: opacity .7s ease, transform .7s ease;
+  /* Readable immediately, even before/without JS reveal: only a subtle
+     settle-in, never a long invisible/faint state. animation:none drops
+     the riseUp keyframes (opacity 0 + .3-.45s delays) on these elements. */
+  opacity: .92;
+  transform: translateY(8px);
+  animation: none;
+  transition: opacity .35s ease, transform .35s ease;
 }
-.hero-heading.visible { transition-delay: .08s; }
-.hero-body.visible    { transition-delay: .16s; }
-.hero-actions.visible { transition-delay: .24s; }
-.stat-row.visible     { transition-delay: .32s; }
+.hero-heading.visible { transition-delay: .04s; }
+.hero-body.visible    { transition-delay: .08s; }
+.hero-actions.visible { transition-delay: .12s; }
+.stat-row.visible     { transition-delay: .16s; }
 .feat-card { transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
 
 /* Feature icon labels were clipped by the 72px SVG box */

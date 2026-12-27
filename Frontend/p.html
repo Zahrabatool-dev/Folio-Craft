@@ -134,9 +134,13 @@
 
       let portfolio;
       try {
+        // Send the owner's token when present so the backend can skip
+        // counting the owner viewing their own share link.
+        const fcToken = localStorage.getItem('fc_token');
         const res  = await fetch(
           'https://folio-craft-two.vercel.app/api/public/p/' +
-          encodeURIComponent(shareId));
+          encodeURIComponent(shareId),
+          fcToken ? { headers: { Authorization: 'Bearer ' + fcToken } } : undefined);
         let data = {};
         try { data = await res.json(); } catch { /* non-JSON */ }
         if (!res.ok || !data.success || !data.portfolio) {
@@ -161,8 +165,11 @@
       // the iframe src. Back up the visitor's own draft and restore it
       // afterwards so viewing a share link never overwrites their work.
       const previousDraft = localStorage.getItem('portfolioData');
+      const previousShareId = localStorage.getItem('foliocraftShareId');
       try {
         localStorage.setItem('portfolioData', JSON.stringify(portfolio));
+        // Templates use this for the contact form (POST /public/contact/:shareId).
+        localStorage.setItem('foliocraftShareId', shareId);
       } catch (e) { /* storage full/blocked - postMessage still sent */ }
 
       frame.src = '/templates/' + template + '/index.html';
@@ -170,13 +177,15 @@
       frame.addEventListener('load', function () {
         try {
           frame.contentWindow.postMessage(
-            { type: 'FOLIOCRAFT_DATA', payload: portfolio },
+            { type: 'FOLIOCRAFT_DATA', payload: portfolio, shareId: shareId },
             window.location.origin
           );
         } catch (e) {}
         try {
           if (previousDraft === null) localStorage.removeItem('portfolioData');
           else localStorage.setItem('portfolioData', previousDraft);
+          if (previousShareId === null) localStorage.removeItem('foliocraftShareId');
+          else localStorage.setItem('foliocraftShareId', previousShareId);
         } catch (e) {}
         document.getElementById('loader').style.display = 'none';
         frame.style.display = 'block';

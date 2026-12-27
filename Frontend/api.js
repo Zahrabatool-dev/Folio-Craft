@@ -254,7 +254,11 @@ window.FolioAPI = {
 };
 
 // ── Custom Confirm Modal ──
-function showConfirmModal(message) {
+function showConfirmModal(message, options) {
+  // options: 'Delete' or { confirmLabel: 'Delete', cancelLabel: 'Cancel' }
+  const opts = typeof options === 'string' ? { confirmLabel: options } : (options || {});
+  const confirmLabel = opts.confirmLabel || 'Confirm';
+  const cancelLabel  = opts.cancelLabel  || 'Cancel';
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.style.cssText = `
@@ -332,7 +336,7 @@ function showConfirmModal(message) {
           "
           onmouseover="this.style.background='var(--a-dim, rgba(91,77,232,0.08))';this.style.borderColor='var(--a, #5b4de8)';this.style.color='var(--a, #5b4de8)'"
           onmouseout="this.style.background='transparent';this.style.borderColor='var(--border-hi, rgba(0,0,0,0.1))';this.style.color='var(--text-2, #556070)'"
-          >Cancel</button>
+          >${escHtml(cancelLabel)}</button>
 
           <button id="confirmBtn" style="
             flex: 1; padding: 12px 16px;
@@ -349,7 +353,7 @@ function showConfirmModal(message) {
           "
           onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 8px 20px rgba(220,38,38,0.35), inset 0 1px 0 rgba(255,255,255,0.12)'"
           onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 4px 14px rgba(220,38,38,0.25), inset 0 1px 0 rgba(255,255,255,0.12)'"
-          >Delete</button>
+          >${escHtml(confirmLabel)}</button>
         </div>
       </div>
     `;

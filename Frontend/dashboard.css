@@ -1459,3 +1459,38 @@ body.dark .stat-icon-wrap--orange { background: rgba(251,146,60,.13);  color: #f
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ── MESSAGES / INBOX ── */
+.msg-unread-badge { width: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; }
+.messages-list { display: flex; flex-direction: column; gap: 12px; }
+.msg-empty { padding: 48px 20px; }
+.msg-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+.msg-card--unread { border-color: var(--a); background: var(--a-dim); cursor: pointer; }
+.msg-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+}
+.msg-sender { font-weight: 700; font-size: 14.5px; color: var(--text); }
+.msg-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--a); margin-right: 8px;
+}
+.msg-date { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.msg-meta {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  font-size: 12.5px; color: var(--text-2); margin: 3px 0 10px;
+}
+.msg-email { color: var(--a); text-decoration: none; word-break: break-all; }
+.msg-email:hover { text-decoration: underline; }
+.msg-portfolio { color: var(--text-3); }
+.msg-body {
+  font-size: 14px; line-height: 1.65; color: var(--text);
+  white-space: pre-wrap; word-break: break-word;
+}
+.msg-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
