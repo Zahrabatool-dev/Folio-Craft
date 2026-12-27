@@ -7,9 +7,14 @@
 const getToken  = ()        => localStorage.getItem('fc_token');
 const setToken  = (token)   => localStorage.setItem('fc_token', token);
 const clearAuth = ()        => {
-  localStorage.removeItem('fc_token');
-  localStorage.removeItem('fc_user');
+  // Remove everything tied to the previous user so the next person on
+  // this browser does not see or edit their portfolio.
+  ['fc_token', 'fc_user', 'portfolioData', 'currentPortfolioId',
+   'selectedTemplate'].forEach((k) => localStorage.removeItem(k));
+  sessionStorage.removeItem('fc_google_pending');
 };
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isLoggedIn = ()       => !!getToken();
 
 // ── Base Fetch Helper ──
@@ -27,8 +32,16 @@ async function apiFetch(endpoint, options = {}) {
       headers: { ...defaultHeaders, ...(options.headers || {}) }
     });
 
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch { /* non-JSON response */ }
 
+    if (res.status === 401 && getToken()) {
+      clearAuth();
+      if (!/index\.html$/.test(window.location.pathname) &&
+          window.location.pathname !== '/') {
+        window.location.href = 'index.html?login=expired';
+      }
+    }
     if (!res.ok) {
       throw new Error(data.error || `Server error: ${res.status}`);
     }
@@ -51,8 +64,9 @@ async function register(name, email, password) {
     method: 'POST',
     body: JSON.stringify({ name, email, password })
   });
+  if (!data.token) throw new Error('Registration failed. Please try again.');
   setToken(data.token);
-  localStorage.setItem('fc_user', JSON.stringify(data.user));
+  localStorage.setItem('fc_user', JSON.stringify(data.user || {}));
   return data;
 }
 
@@ -62,8 +76,9 @@ async function login(email, password) {
     method: 'POST',
     body: JSON.stringify({ email, password })
   });
+  if (!data.token) throw new Error('Login failed. Please try again.');
   setToken(data.token);
-  localStorage.setItem('fc_user', JSON.stringify(data.user));
+  localStorage.setItem('fc_user', JSON.stringify(data.user || {}));
 
   if (data.portfolio) {
     localStorage.setItem('portfolioData', JSON.stringify(data.portfolio));
@@ -80,8 +95,11 @@ function logout() {
 
 // Current user
 function getCurrentUser() {
-  const u = localStorage.getItem('fc_user');
-  return u ? JSON.parse(u) : null;
+  try {
+    const u = localStorage.getItem('fc_user');
+    const parsed = u ? JSON.parse(u) : null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch { return null; }
 }
 
 
@@ -124,10 +142,19 @@ async function publishPortfolio() {
   return data;
 }
 
-// Take Share link 
+// Take Share link
 async function getShareLink() {
-  const data = await apiFetch('/portfolio/share-link');
+  const currentId = localStorage.getItem('currentPortfolioId');
+  const data = await apiFetch(currentId
+    ? `/portfolio/${currentId}/share-link`
+    : '/portfolio/share-link');
   return data.shareUrl;
+}
+
+async function unpublishPortfolio() {
+  const currentId = localStorage.getItem('currentPortfolioId');
+  if (!currentId) throw new Error('No portfolio selected.');
+  return apiFetch(`/portfolio/${currentId}/unpublish`, { method: 'POST' });
 }
 
 //   ANALYTICS FUNCTIONS
@@ -186,7 +213,11 @@ async function deletePortfolio(id) {
 }
 // Google Login
 function loginWithGoogle() {
-  window.location.href = 'https://folio-craft-two.vercel.app/api/auth/google';
+  // Mark that THIS browser started Google login. The callback handler
+  // below only accepts a token when this flag is present, so a crafted
+  // ?token=... link cannot silently log someone into another account.
+  sessionStorage.setItem('fc_google_pending', '1');
+  window.location.href = API_URL + '/auth/google';
 }
 // ── Export ──
 window.FolioAPI = {
@@ -202,6 +233,7 @@ window.FolioAPI = {
   loadPortfolio,
   savePortfolio,
   publishPortfolio,
+  unpublishPortfolio,
   getShareLink,
 
   // Multiple Portfolios  
@@ -215,7 +247,10 @@ window.FolioAPI = {
   getAnalytics,
 
   // Public
-  getPublicPortfolio
+  getPublicPortfolio,
+  apiFetch,
+  API_URL,
+  escHtml
 };
 
 // ── Custom Confirm Modal ──
@@ -280,7 +315,7 @@ function showConfirmModal(message) {
           margin: 0 0 28px;
           line-height: 1.6;
           font-family: 'Instrument Sans', sans-serif;
-        ">${message}</p>
+        ">${escHtml(message)}</p>
 
         <div style="display: flex; gap: 10px;">
           <button id="cancelBtn" style="
@@ -370,10 +405,10 @@ function showInputModal(label, placeholder = '') {
           margin: 0 0 16px;
           font-family: 'Bricolage Grotesque', sans-serif;
           letter-spacing: -0.02em;
-        ">${label}</p>
+        ">${escHtml(label)}</p>
 
         <div style="position: relative; margin-bottom: 20px;">
-          <input id="modalInput" type="text" placeholder="${placeholder}" style="
+          <input id="modalInput" type="text" placeholder="${escHtml(placeholder)}" style="
             width: 100%;
             padding: 13px 16px;
             border-radius: 14px;
@@ -474,16 +509,18 @@ window.showInputModal   = showInputModal;
   const avatar = params.get('avatar');
 
   if (token && name) {
+    // Only accept tokens for a Google login this browser actually started.
+    if (!sessionStorage.getItem('fc_google_pending')) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    sessionStorage.removeItem('fc_google_pending');
     localStorage.setItem('fc_token', token);
     localStorage.setItem('fc_user', JSON.stringify({
-      name:    decodeURIComponent(name),
-      avatar:  decodeURIComponent(avatar || '')
+      name:   name,
+      avatar: avatar || ''
     }));
-
-    // Clean URL 
-    window.history.replaceState({}, document.title, '/index.html');
-
-    // Send to Dashboard
+    window.history.replaceState({}, document.title, window.location.pathname);
     window.location.href = 'dashboard.html';
   }
 })();

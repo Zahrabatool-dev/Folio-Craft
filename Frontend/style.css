@@ -652,13 +652,13 @@ body.dark .feat-label { fill: #9b8ff8; }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── AUTH MODAL ── */
+/* ── AUTH MODAL — enhanced ── */
 .auth-overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
   background: rgba(0,0,0,0.7);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
   align-items: center;
   justify-content: center;
   padding: 16px;
@@ -673,10 +673,10 @@ body.dark .feat-label { fill: #9b8ff8; }
   border-radius: 24px;
   padding: 36px 32px;
   box-shadow: 0 40px 80px rgba(0,0,0,0.3);
-  animation: slideUp 0.3s cubic-bezier(0.22,0.61,0.36,1);
+  animation: slideUp 0.35s cubic-bezier(0.22,0.61,0.36,1);
 }
 
-@keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideUp { from{opacity:0;transform:translateY(30px) scale(.98)} to{opacity:1;transform:translateY(0) scale(1)} }
 
 .auth-close {
   position: absolute;
@@ -691,7 +691,7 @@ body.dark .feat-label { fill: #9b8ff8; }
   transition: all 0.2s;
   display: flex; align-items: center; justify-content: center;
 }
-.auth-close:hover { background: var(--a-dim); color: var(--text); }
+.auth-close:hover { background: var(--a-dim); color: var(--text); transform: rotate(90deg); }
 
 .auth-logo {
   display: flex;
@@ -712,7 +712,9 @@ body.dark .feat-label { fill: #9b8ff8; }
 .logo-mark-sm .ring--inner { stroke: var(--b); animation: spinCCW 36s linear infinite; }
 .logo-mark-sm .core { fill: var(--a); }
 
+/* ── Tabs with sliding indicator ── */
 .auth-tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   background: var(--border, rgba(0,0,0,0.06));
@@ -720,7 +722,19 @@ body.dark .feat-label { fill: #9b8ff8; }
   padding: 4px;
   margin-bottom: 24px;
 }
+.auth-tab-indicator {
+  position: absolute;
+  top: 4px; left: 4px;
+  height: calc(100% - 8px);
+  border-radius: 9px;
+  background: var(--bg-card);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  transition: transform 0.28s cubic-bezier(0.22,0.61,0.36,1), width 0.28s cubic-bezier(0.22,0.61,0.36,1);
+  z-index: 0;
+}
 .auth-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   padding: 9px;
   border-radius: 9px;
@@ -731,13 +745,9 @@ body.dark .feat-label { fill: #9b8ff8; }
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.2s;
 }
-.auth-tab.active {
-  background: var(--bg-card);
-  color: var(--text);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-}
+.auth-tab.active { color: var(--text); }
 
 .auth-message {
   padding: 12px 16px;
@@ -745,9 +755,20 @@ body.dark .feat-label { fill: #9b8ff8; }
   font-size: 13px;
   margin-bottom: 16px;
   text-align: center;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s, transform 0.2s;
 }
+.auth-message.show { opacity: 1; transform: translateY(0); }
 .auth-message.error   { background: rgba(220,38,38,0.08); color: #dc2626; border: 1px solid rgba(220,38,38,0.2); }
 .auth-message.success { background: rgba(34,197,94,0.08);  color: #16a34a; border: 1px solid rgba(34,197,94,0.2); }
+.auth-message.shake { animation: shake 0.4s; }
+@keyframes shake {
+  10%,90% { transform: translateX(-1px); }
+  20%,80% { transform: translateX(2px); }
+  30%,50%,70% { transform: translateX(-4px); }
+  40%,60% { transform: translateX(4px); }
+}
 
 .auth-field {
   display: flex;
@@ -762,6 +783,28 @@ body.dark .feat-label { fill: #9b8ff8; }
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+/* ── Icon-prefixed inputs ── */
+.input-icon-wrap, .password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.field-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-3, #999);
+  pointer-events: none;
+  transition: color 0.2s;
+}
+.input-icon-wrap input,
+.password-input-wrap input {
+  width: 100%;
+  padding-left: 40px !important;
+}
+.password-input-wrap input { padding-right: 44px !important; }
+.input-icon-wrap:focus-within .field-icon,
+.password-input-wrap:focus-within .field-icon { color: var(--a); }
+
 .auth-field input {
   padding: 12px 15px;
   border-radius: 12px;
@@ -792,16 +835,27 @@ body.dark .feat-label { fill: #9b8ff8; }
   transition: transform 0.2s, box-shadow 0.2s;
   box-shadow: 0 6px 18px rgba(91,77,232,0.3);
   margin-top: 8px;
-}
-.auth-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(91,77,232,0.4); }
-.auth-submit:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
-
-.password-input-wrap {
-  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
-.password-input-wrap input { width: 100%; padding-right: 44px !important; }
+.auth-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(91,77,232,0.4); }
+.auth-submit:active:not(:disabled) { transform: translateY(0); }
+.auth-submit:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+.auth-btn-loader {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 460px) {
+  .auth-modal { padding: 28px 20px; border-radius: 20px; }
+}
 
 .eye-btn {
   position: absolute;
@@ -1816,4 +1870,42 @@ body.dark .feat-label { fill: #9b8ff8; }
   .logo-name {
     font-size: 15px;
   }
+}
+/* ── Audit fixes ── */
+/* Hero must not sit invisible: faster, subtler entrance */
+.hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row {
+  transform: translateY(18px);
+  transition: opacity .7s ease, transform .7s ease;
+}
+.hero-heading.visible { transition-delay: .08s; }
+.hero-body.visible    { transition-delay: .16s; }
+.hero-actions.visible { transition-delay: .24s; }
+.stat-row.visible     { transition-delay: .32s; }
+.feat-card { transform: translateY(16px); transition: opacity .6s ease, transform .6s ease; }
+
+/* Feature icon labels were clipped by the 72px SVG box */
+.feat-svg { overflow: visible; }
+.feat-label { font-size: 8px; }
+
+/* Auth modal must fit short viewports; close button stays reachable */
+.auth-overlay { overflow-y: auto; }
+.auth-modal { max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto; }
+
+/* Keep Login reachable at tablet/phone widths */
+@media (max-width: 900px) {
+  .nav-login-btn { display: inline-flex !important; }
+  .nav-right, .nav-user { flex-shrink: 0; }
+}
+
+/* Visible keyboard focus */
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .hero-kicker, .hero-heading, .hero-body, .hero-actions, .stat-row,
+  .feat-card, .hiw-card { opacity: 1 !important; transform: none !important; }
 }

@@ -1,3 +1,59 @@
+/* FolioCraft audit fix: sanitize stored portfolio data before render.
+   Blocks javascript: URLs, attribute breakout via image fields, and
+   crashes from malformed data. */
+(function () {
+  function safeUrl(v) {
+    if (typeof v !== 'string' || !v.trim()) return '';
+    var t = v.trim();
+    try {
+      var u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+    } catch (e) { return ''; }
+  }
+  function safeImg(v) {
+    return (typeof v === 'string' &&
+      /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(v)) ? v : '';
+  }
+  function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
+  function arr(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+  window.__fcSanitize = function (d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) d = {};
+    ['fullname','fullName','name','title','profession','role','bio','description',
+     'skills_summary','location','email','phone'].forEach(function (k) {
+      if (d[k] != null) d[k] = str(d[k]);
+    });
+    d.linkedin = safeUrl(d.linkedin);
+    d.github_social = safeUrl(d.github_social);
+    d.instagram = safeUrl(d.instagram);
+    d.profile_base64 = safeImg(d.profile_base64);
+    d.skills = arr(d.skills).map(function (s) {
+      return { name: str(s.name), category: str(s.category || 'Other'),
+               level: Math.min(100, Math.max(0, Number(s.level) || 0)) };
+    }).filter(function (s) { return s.name; });
+    d.projects = arr(d.projects).map(function (p) {
+      return { title: str(p.title), description: str(p.description),
+        tech: Array.isArray(p.tech) ? p.tech.map(str) : [],
+        github: safeUrl(p.github), live: safeUrl(p.live),
+        image_base64: safeImg(p.image_base64) };
+    }).filter(function (p) { return p.title; });
+    d.experience = arr(d.experience).map(function (e) {
+      return { jobTitle: str(e.jobTitle), company: str(e.company),
+               description: str(e.description) };
+    });
+    d.education = arr(d.education).map(function (e) {
+      return { degree: str(e.degree), institute: str(e.institute), field: str(e.field) };
+    });
+    return d;
+  };
+  try {
+    var raw = localStorage.getItem('portfolioData');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      localStorage.setItem('portfolioData', JSON.stringify(window.__fcSanitize(parsed)));
+    }
+  } catch (e) { /* leave data as-is; template guards handle it */ }
+})();
+
 
 
 (function () {
@@ -80,7 +136,7 @@
   if (marqueeTrack) {
     const items = skills.length
       ? skills.map(s => s.name)
-      : ["Design", "Development", "Creativity", "Innovation", "Strategy", "Excellence", "Passion", "Quality"];
+      : [];
 
     const doubled = [...items, ...items, ...items, ...items];
     marqueeTrack.innerHTML = doubled.map(item =>
@@ -117,8 +173,8 @@
             ${(p.tech || []).map(t => `<span class="work-tag">${esc(t)}</span>`).join("")}
           </div>
           <div class="work-links">
-            ${p.github ? `<a class="work-link" href="${esc(p.github)}" target="_blank">GitHub ↗</a>` : ""}
-            ${p.live ? `<a class="work-link" href="${esc(p.live)}" target="_blank">Live ↗</a>` : ""}
+            ${p.github ? `<a class="work-link" href="${esc(p.github)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>` : ""}
+            ${p.live ? `<a class="work-link" href="${esc(p.live)}" target="_blank" rel="noopener noreferrer">Live ↗</a>` : ""}
           </div>
         </div>
         <div class="work-right">
@@ -223,4 +279,35 @@
   const statRow = document.querySelector(".hero-stat-row");
   if (statRow) statsObserver.observe(statRow);
 
+})();
+/* FolioCraft audit fix: contact form must not fake "message sent".
+   Compose a real email to the portfolio owner via the visitor's mail app. */
+(function () {
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    e.preventDefault();
+    e.stopPropagation();
+    var email = '';
+    try {
+      email = (JSON.parse(localStorage.getItem('portfolioData') || '{}').email) || '';
+    } catch (err) {}
+    var nameEl = form.querySelector('[name="name"], input[type="text"]');
+    var fromEl = form.querySelector('[name="email"], input[type="email"]');
+    var msgEl  = form.querySelector('textarea');
+    var subject = 'Message from your portfolio' +
+      (nameEl && nameEl.value ? ' - ' + nameEl.value : '');
+    var body = (msgEl ? msgEl.value : '') +
+      (fromEl && fromEl.value ? '\n\nReply to: ' + fromEl.value : '');
+    if (email) {
+      window.location.href = 'mailto:' + encodeURIComponent(email) +
+        '?subject=' + encodeURIComponent(subject) +
+        '&body=' + encodeURIComponent(body);
+    } else {
+      alert('This portfolio has no contact email set. Please use the social links instead.');
+    }
+  }, true);
+  document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
+    a.rel = 'noopener noreferrer';
+  });
 })();

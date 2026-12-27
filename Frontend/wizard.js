@@ -1,21 +1,4 @@
 'use strict';
-// Google Login Token Handle
-(function() {
-  const params = new URLSearchParams(window.location.search);
-  const token  = params.get('token');
-  const user   = params.get('user');
-
-  if (token && user) {
-    try {
-      localStorage.setItem('fc_token', token);
-      localStorage.setItem('fc_user', user);
-      // URL clean karo
-      window.history.replaceState({}, '', 'wizard.html');
-    } catch(e) {
-      console.warn('Token save error:', e);
-    }
-  }
-})();
 
 // ── Existing Portfolio Load (Edit mode) ──
 (async function() {
@@ -26,9 +9,13 @@
 
   try {
     const res = await fetch(
-      `https://folio-craft-two.vercel.app/api/portfolio/${currentId}`,
+      `${(window.FolioAPI && window.FolioAPI.API_URL) || 'https://folio-craft-two.vercel.app/api'}/portfolio/${currentId}`,
       { headers: { Authorization: `Bearer ${fcToken}` } }
     );
+    if (res.status === 401) {
+      ['fc_token', 'fc_user'].forEach((k) => localStorage.removeItem(k));
+      return;
+    }
     const data = await res.json();
 
     if (data.portfolio) {
@@ -53,6 +40,11 @@
       Object.assign(model, data.portfolio);
       model = ensureModel(model);
 
+      if (data.portfolio.selectedTemplate) {
+        selectedTemplate = data.portfolio.selectedTemplate;
+        localStorage.setItem('selectedTemplate', selectedTemplate);
+        markTemplate();
+      }
       renderSkills();
       renderProjects();
       renderExperience();
@@ -138,7 +130,13 @@ if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
 const STORE = 'portfolioData';
 
 function getPortfolio()  { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; } }
-function setPortfolio(d) { localStorage.setItem(STORE, JSON.stringify(d)); }
+function setPortfolio(d) {
+  try { localStorage.setItem(STORE, JSON.stringify(d)); return true; }
+  catch {
+    toast('Browser storage is full. Please use smaller images.');
+    return false;
+  }
+}
 
 function ensureModel(d) {
   d.skills     = Array.isArray(d.skills)     ? d.skills     : [];
@@ -156,6 +154,30 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
   }[c]));
+}
+
+function safeUrl(v) {
+  if (!v || typeof v !== 'string') return '';
+  const t = v.trim();
+  if (!t) return '';
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t);
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+  } catch { return ''; }
+}
+const clampLevel = (v) => Math.min(100, Math.max(0, Number(v) || 0));
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB per image
+function checkImageFile(file) {
+  if (!file) return true;
+  if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
+    toast('Please choose a PNG, JPG, WebP or GIF image.');
+    return false;
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    toast('Image is too large (max 2 MB). Please compress it first.');
+    return false;
+  }
+  return true;
 }
 
 function fileToBase64(file) {
@@ -216,8 +238,12 @@ document.querySelectorAll('.next-btn').forEach(btn => {
     if (currentStep === 0) {
       const name  = document.querySelector('input[name="fullname"]')?.value?.trim();
       const title = document.querySelector('input[name="title"]')?.value?.trim();
+      const email = document.querySelector('input[name="email"]')?.value?.trim();
       if (!name)  { toast('Full Name is required');          return; }
       if (!title) { toast('Professional Title is required'); return; }
+      if (email && !/^\S+@\S+\.\S+$/.test(email)) {
+        toast('Please enter a valid email address'); return;
+      }
     }
     if (currentStep < steps.length - 1) showStep(currentStep + 1);
   });
@@ -237,6 +263,7 @@ const profileName    = document.getElementById('profileName');
 profileFile?.addEventListener('change', () => {
   const file = profileFile.files?.[0];
   if (!file || !profilePreview) return;
+  if (!checkImageFile(file)) { profileFile.value = ''; return; }
   profilePreview.src = URL.createObjectURL(file);
   profilePreview.hidden = false;
   document.querySelector('.file-ui')?.setAttribute('hidden', '');
@@ -261,11 +288,11 @@ function renderSkills() {
     <div class="skill-card">
       <div class="skill-head">
         <span class="skill-name">${esc(s.name)}</span>
-        <span class="skill-level">${s.level ?? 0}%</span>
+        <span class="skill-level">${clampLevel(s.level)}%</span>
         ${rmBtn('skill', i)}
       </div>
       <div class="skill-bar">
-        <div class="skill-progress" style="width:${s.level ?? 0}%"></div>
+        <div class="skill-progress" style="width:${clampLevel(s.level)}%"></div>
       </div>
       <div class="skill-footer">
         <span class="skill-category">${esc(s.category)}</span>
@@ -283,7 +310,7 @@ function renderProjects() {
     <div class="project-card">
       ${p.image_base64 ? `
         <div class="project-img">
-          <img src="${p.image_base64}" alt="${esc(p.title)}" loading="lazy"/>
+          <img src="${esc(p.image_base64)}" alt="${esc(p.title)}" loading="lazy"/>
           <button type="button" class="img-rm-btn" data-rm-img="project" data-idx="${i}" aria-label="Delete image">✕</button>
         </div>` : ''}
       <div class="project-body">
@@ -297,8 +324,8 @@ function renderProjects() {
         <p>${esc(p.description || '')}</p>
         <div class="project-tech">${(p.tech || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         <div class="project-links">
-          ${p.github ? `<a href="${esc(p.github)}" target="_blank" rel="noopener">GitHub ↗</a>` : ''}
-          ${p.live   ? `<a href="${esc(p.live)}"   target="_blank" rel="noopener">Live ↗</a>`   : ''}
+          ${safeUrl(p.github) ? `<a href="${esc(safeUrl(p.github))}" target="_blank" rel="noopener">GitHub ↗</a>` : ''}
+          ${safeUrl(p.live)   ? `<a href="${esc(safeUrl(p.live))}"   target="_blank" rel="noopener">Live ↗</a>`   : ''}
         </div>
       </div>
     </div>
@@ -381,6 +408,7 @@ function showProjectImagePreview(src) {
 projectImageInput?.addEventListener('change', async () => {
   const file = projectImageInput.files?.[0] || null;
   if (!file) return;
+  if (!checkImageFile(file)) { projectImageInput.value = ''; return; }
   const b64 = await fileToBase64(file);
   showProjectImagePreview(b64);
 });
@@ -419,7 +447,11 @@ document.getElementById('addProjectBtn')?.addEventListener('click', async () => 
   const image_base64 = imgFile ? await fileToBase64(imgFile) : pendingProjectImage;
   const tech          = techRaw ? techRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
 
-  const projectData = { title, description, tech, github, live, image_base64 };
+  if ((github && !safeUrl(github)) || (live && !safeUrl(live))) {
+    toast('Project links must be valid http(s) URLs'); return;
+  }
+  const projectData = { title, description, tech,
+    github: safeUrl(github), live: safeUrl(live), image_base64 };
 
   if (editingProjectIndex !== null) {
     model.projects[editingProjectIndex] = projectData;
@@ -547,6 +579,38 @@ document.querySelectorAll('.tpl-card').forEach(card => {
 
 markTemplate();
 
+/* Prefill step-1/social inputs from saved data so returning users
+   don't see blank fields (which Generate would save over their data). */
+(function prefillForm() {
+  const form = document.getElementById('portfolioForm');
+  if (!form) return;
+  ['fullname','title','bio','location','email','phone','description',
+   'skills_summary','linkedin','github_social','instagram'].forEach((key) => {
+    const input = form.querySelector(`[name="${key}"]`);
+    if (input && model[key] && !input.value) input.value = model[key];
+  });
+  if (model.profile_base64 && profilePreview) {
+    profilePreview.src = model.profile_base64;
+    profilePreview.hidden = false;
+  }
+})();
+
+/* Template preselection from footer/gallery links: wizard.html?template=terminal */
+(function preselectTemplate() {
+  const t = new URLSearchParams(window.location.search).get('template');
+  const card = t && document.querySelector(`.tpl-card[data-template="${CSS.escape(t)}"]`);
+  if (card) {
+    selectedTemplate = t;
+    model.selectedTemplate = t;
+    localStorage.setItem('selectedTemplate', t);
+    setPortfolio(model);
+    markTemplate();
+  }
+})();
+
+/* Enter key must not submit/reload the form with data in the URL */
+document.getElementById('portfolioForm')?.addEventListener('submit', (e) => e.preventDefault());
+
 /* 10.  FINISH  →  save & redirect */
 document.getElementById('finishBtn')?.addEventListener('click', async () => {
   const form = document.getElementById('portfolioForm');
@@ -584,62 +648,63 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
 
   if (!model.fullname) { toast('Full Name is required (Step 1)'); showStep(0); return; }
   if (!model.title)    { toast('Professional Title is required (Step 1)'); showStep(0); return; }
+  if (model.email && !/^\S+@\S+\.\S+$/.test(model.email)) {
+    toast('Please enter a valid email address (Step 1)'); showStep(0); return;
+  }
+  ['linkedin', 'github_social', 'instagram'].forEach((k) => {
+    if (model[k]) model[k] = safeUrl(model[k]);
+  });
 
-  setPortfolio(model);
+  const isEmpty = !model.skills.length && !model.projects.length &&
+    !model.experience.length && !model.education.length && !model.bio;
+  if (isEmpty) {
+    const proceed = await showConfirmModal(
+      'Your portfolio has no skills, projects, experience or bio yet. Generate it anyway?');
+    if (!proceed) return;
+  }
+
+  if (!setPortfolio(model)) return;
 
   // ── Backend Save ──
   const fcToken   = localStorage.getItem('fc_token');
-  const currentId = localStorage.getItem('currentPortfolioId');
+  let   currentId = localStorage.getItem('currentPortfolioId');
+  const API = (window.FolioAPI && window.FolioAPI.API_URL) ||
+    'https://folio-craft-two.vercel.app/api';
+
+  async function apiCall(path, method, body) {
+    const res = await fetch(API + path, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${fcToken}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* non-JSON */ }
+    if (!res.ok) throw new Error(data.error || `Server error: ${res.status}`);
+    return data;
+  }
 
   if (fcToken) {
     try {
-      if (currentId) {
-        await fetch(
-          `https://folio-craft-two.vercel.app/api/portfolio/${currentId}`,
-          {
-            method:  'PUT',
-            headers: {
-              'Content-Type':  'application/json',
-              'Authorization': `Bearer ${fcToken}`
-            },
-            body: JSON.stringify(model)
-          }
-        );
-      } else {
-        const createRes = await fetch(
-          'https://folio-craft-two.vercel.app/api/portfolio/create',
-          {
-            method:  'POST',
-            headers: {
-              'Content-Type':  'application/json',
-              'Authorization': `Bearer ${fcToken}`
-            },
-            body: JSON.stringify({
-              portfolioName: (model.fullname || 'My') + "'s Portfolio"
-            })
-          }
-        );
-        const createData = await createRes.json();
-
-        if (createData.portfolio?._id) {
-          localStorage.setItem('currentPortfolioId', createData.portfolio._id);
-
-          await fetch(
-            `https://folio-craft-two.vercel.app/api/portfolio/${createData.portfolio._id}`,
-            {
-              method:  'PUT',
-              headers: {
-                'Content-Type':  'application/json',
-                'Authorization': `Bearer ${fcToken}`
-              },
-              body: JSON.stringify(model)
-            }
-          );
-        }
+      if (!currentId) {
+        const createData = await apiCall('/portfolio/create', 'POST', {
+          portfolioName: (model.fullname || 'My') + "'s Portfolio",
+        });
+        currentId = createData.portfolio && createData.portfolio._id;
+        if (!currentId) throw new Error('Could not create portfolio on server.');
+        localStorage.setItem('currentPortfolioId', currentId);
       }
-    } catch(e) {
-      console.warn('Backend save failed:', e.message);
+      await apiCall(`/portfolio/${currentId}`, 'PUT', model);
+    } catch (e) {
+      // Do NOT pretend it saved: stay here so the user can retry.
+      toast('Cloud save failed: ' + e.message + ' Your work is saved in this browser; please try Generate again.', 'error');
+      return;
     }
+  } else {
+    // Guest finished one portfolio (FAQ promise) - only now count it as used.
+    localStorage.setItem('fc_guest_used', 'true');
   }
 
   toast('Saving your portfolio...', 'success');
@@ -666,9 +731,9 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
 
       list.innerHTML = portfolios.map(p => `
         <div class="ps-item ${p._id === currentId ? 'active' : ''}"
-             data-id="${p._id}">
-          <span>${p.portfolioName || 'My Portfolio'}</span>
-          <button class="ps-item-delete" data-id="${p._id}" title="Delete">✕</button>
+             data-id="${esc(p._id)}">
+          <span>${esc(p.portfolioName || 'My Portfolio')}</span>
+          <button class="ps-item-delete" data-id="${esc(p._id)}" title="Delete">✕</button>
         </div>
       `).join('');
 
@@ -698,6 +763,9 @@ if (!confirmed) return;
 
           const id = this.dataset.id;
           await window.FolioAPI.deletePortfolio(id);
+          if (localStorage.getItem('currentPortfolioId') === id) {
+            localStorage.removeItem('currentPortfolioId');
+          }
           await loadPortfolios();
         });
       });

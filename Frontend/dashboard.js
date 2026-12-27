@@ -17,10 +17,14 @@ document.getElementById('themeBtn')?.addEventListener('click', () => {
 
 // Auth Check
 const token = localStorage.getItem('fc_token');
-if (!token) window.location.replace('index.html');
+if (!token) window.location.replace('index.html?login=required');
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // User Info 
-const user = JSON.parse(localStorage.getItem('fc_user') || '{}');
+let user = {};
+try { user = JSON.parse(localStorage.getItem('fc_user') || '{}') || {}; } catch { user = {}; }
 if (user.name) {
   const firstName    = user.name.split(' ')[0];
   const avatarLetter = user.name.charAt(0).toUpperCase();
@@ -31,12 +35,13 @@ if (user.name) {
   const sidebarName = document.getElementById('sidebarUserName');
   if (sidebarName) sidebarName.textContent = firstName;
 
-  const avatarHTML = user.avatar
-    ? `<img src="${user.avatar}" 
-        style="width:100%;height:100%;border-radius:50%;object-fit:cover;" 
-        onerror="this.parentElement.textContent='${avatarLetter}'"
+  const safeAvatar = typeof user.avatar === 'string' &&
+    /^https:\/\//.test(user.avatar) ? user.avatar : '';
+  const avatarHTML = safeAvatar
+    ? `<img src="${esc(safeAvatar)}"
+        style="width:100%;height:100%;border-radius:50%;object-fit:cover;"
         alt="avatar"/>`
-    : avatarLetter;
+    : esc(avatarLetter);
 
   const mainAvatar    = document.getElementById('userAvatar');
   const sidebarAvatar = document.getElementById('sidebarAvatar');
@@ -60,8 +65,8 @@ sidebarOverlay?.addEventListener('click', () => {
 
 // Logout 
 document.getElementById('logoutBtn')?.addEventListener('click', () => {
-  localStorage.clear();
-  window.location.href = 'index.html';
+  if (window.FolioAPI) window.FolioAPI.logout();
+  else window.location.href = 'index.html';
 });
 
 // New Portfolio
@@ -111,7 +116,16 @@ async function apiFetch(endpoint, options = {}) {
       ...options.headers
     }
   });
-  return res.json();
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON */ }
+  if (res.status === 401) {
+    ['fc_token', 'fc_user', 'portfolioData', 'currentPortfolioId']
+      .forEach((k) => localStorage.removeItem(k));
+    window.location.replace('index.html?login=expired');
+    throw new Error('Session expired');
+  }
+  if (!res.ok) throw new Error(data.error || `Server error: ${res.status}`);
+  return data;
 }
 
 // Load Portfolios
@@ -171,7 +185,7 @@ async function loadPortfolios() {
       <div class="portfolio-card">
         <div class="portfolio-card-header">
           <span class="portfolio-card-name">
-            ${p.portfolioName || 'My Portfolio'}
+            ${esc(p.portfolioName || 'My Portfolio')}
           </span>
           <span class="portfolio-badge ${p.isPublished
             ? 'portfolio-badge--published'
@@ -188,7 +202,7 @@ async function loadPortfolios() {
               <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
               <circle cx="12" cy="7" r="4"/>
             </svg>
-            ${p.fullname}
+            ${esc(p.fullname)}
           </span>` : ''}
 
           ${p.title ? `
@@ -198,7 +212,7 @@ async function loadPortfolios() {
               <rect x="2" y="7" width="20" height="14" rx="2"/>
               <path d="M16 7V5a2 2 0 00-4 0v2"/>
             </svg>
-            ${p.title}
+            ${esc(p.title)}
           </span>` : ''}
 
           <span>
@@ -213,7 +227,7 @@ async function loadPortfolios() {
 
         <div class="portfolio-card-actions">
           <a href="wizard.html" class="btn-action btn-action--edit"
-             onclick="selectPortfolio('${p._id}')">
+             data-select-portfolio="${esc(p._id)}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
@@ -222,7 +236,7 @@ async function loadPortfolios() {
             Edit
           </a>
           <a href="preview.html" class="btn-action btn-action--preview"
-             onclick="selectPortfolio('${p._id}')">
+             data-select-portfolio="${esc(p._id)}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -231,7 +245,7 @@ async function loadPortfolios() {
             Preview
           </a>
           <button class="btn-action btn-action--danger"
-                  onclick="deletePortfolio('${p._id}')">
+                  data-delete-portfolio="${esc(p._id)}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="3,6 5,6 21,6"/>
@@ -263,6 +277,16 @@ async function loadPortfolios() {
 function selectPortfolio(id) {
   localStorage.setItem('currentPortfolioId', id);
 }
+
+document.addEventListener('click', async (e) => {
+  const sel = e.target.closest('[data-select-portfolio]');
+  if (sel) {
+    selectPortfolio(sel.dataset.selectPortfolio);
+    return;
+  }
+  const del = e.target.closest('[data-delete-portfolio]');
+  if (del) deletePortfolio(del.dataset.deletePortfolio);
+});
 
 // Delete Portfolio
 async function deletePortfolio(id) {
@@ -317,6 +341,10 @@ document.getElementById('analyticsNavBtn')?.addEventListener('click', function(e
 
 async function renderAnalyticsCharts() {
   if (chartsRendered) return;
+  if (typeof Chart === 'undefined') {
+    document.getElementById('anTotalViews').textContent = '—';
+    return; // CDN failed; allow retry next time the tab is opened
+  }
   chartsRendered = true;
 
   const isDark    = document.body.classList.contains('dark');
@@ -329,13 +357,14 @@ async function renderAnalyticsCharts() {
     const res  = await fetch(API_URL + '/analytics/overview', {
       headers: { Authorization: 'Bearer ' + token }
     });
+    if (res.status === 401) { window.location.replace('index.html?login=expired'); return; }
     const data = await res.json();
     stats      = data.stats;
   } catch(e) {}
 
   // Stats update
   document.getElementById('anTotalViews').textContent = stats?.totalViews || 0;
-  document.getElementById('anVisitors').textContent   = Math.round((stats?.totalViews || 0) * 0.75);
+  document.getElementById('anVisitors').textContent   = stats?.last30Days || 0;
   document.getElementById('anLast7').textContent      = stats?.last7Days  || 0;
   document.getElementById('anLast30').textContent     = stats?.last30Days || 0;
 
@@ -395,8 +424,8 @@ async function renderAnalyticsCharts() {
   const total = deviceValues.reduce((a,b) => a+b, 0) || 1;
   document.getElementById('deviceList').innerHTML = deviceLabels.map((d,i) => `
     <div class="an-device-row">
-      <div class="an-device-dot" style="background:${deviceColors[i]}"></div>
-      <span class="an-device-name">${d}</span>
+      <div class="an-device-dot" style="background:${deviceColors[i % deviceColors.length]}"></div>
+      <span class="an-device-name">${esc(d)}</span>
       <span class="an-device-pct">${Math.round(deviceValues[i]/total*100)}%</span>
     </div>
   `).join('');

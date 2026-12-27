@@ -38,12 +38,13 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
       const msgBox = document.getElementById('authMessage');
       if (msgBox) {
         msgBox.textContent   = 'Sign up to save and manage unlimited portfolios!';
-        msgBox.className     = 'auth-message success';
+        msgBox.className     = 'auth-message success show';
         msgBox.style.display = 'block';
       }
     }, 100);
   } else {
-    localStorage.setItem('fc_guest_used', 'true');
+    // Guest allowance is only used up after finishing a portfolio
+    // (set in wizard.js), not just by opening the wizard.
     window.location.href = 'wizard.html';
   }
 });
@@ -51,6 +52,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
 (function () {
   const canvas = document.getElementById('particleCanvas');
   if (!canvas) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const ctx = canvas.getContext('2d');
   let pts = [];
@@ -129,6 +131,7 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
   const loginForm    = document.getElementById('loginForm');
   const registerForm = document.getElementById('registerForm');
   const msgBox       = document.getElementById('authMessage');
+  const tabIndicator = document.getElementById('authTabIndicator');
   const navLoginBtn  = document.getElementById('navLoginBtn');
   const navUserInfo  = document.getElementById('navUserInfo');
   const navUserName  = document.getElementById('navUserName');
@@ -136,10 +139,26 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
 
   if (!overlay) return;
 
+  // ── Sliding tab indicator ──
+  // Modal starts display:none (offsetWidth would be 0), so position the
+  // indicator after the modal is shown and on every tab switch.
+  function moveAuthIndicator(activeTabEl) {
+    if (!tabIndicator || !activeTabEl || !activeTabEl.offsetWidth) return;
+    tabIndicator.style.width     = activeTabEl.offsetWidth + 'px';
+    tabIndicator.style.transform = 'translateX(' + (activeTabEl.offsetLeft - 4) + 'px)';
+  }
+
   // ── Modal Open/Close ──
   function showModal() {
     overlay.style.display = 'flex';
+    requestAnimationFrame(function() {
+      moveAuthIndicator(document.querySelector('.auth-tab.active'));
+    });
+    setTimeout(() => document.getElementById('loginEmail')?.focus(), 50);
   }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overlay.style.display !== 'none') hideModal();
+  });
   function hideModal() {
     overlay.style.display = 'none';
   }
@@ -150,14 +169,29 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
     registerTab.classList.toggle('active', tab === 'register');
     loginForm.style.display    = tab === 'login'    ? 'block' : 'none';
     registerForm.style.display = tab === 'register' ? 'block' : 'none';
+    moveAuthIndicator(tab === 'login' ? loginTab : registerTab);
     clearMessage();
   }
 
   // ── Messages ──
   function showMessage(msg, type = 'error') {
     msgBox.textContent   = msg;
-    msgBox.className     = 'auth-message ' + type;
+    msgBox.className     = 'auth-message ' + type + ' show';
     msgBox.style.display = 'block';
+    if (type === 'error') {
+      // restart the shake animation even on repeated errors
+      void msgBox.offsetWidth;
+      msgBox.classList.add('shake');
+      setTimeout(() => msgBox.classList.remove('shake'), 400);
+    }
+  }
+
+  // ── Submit button loading spinner ──
+  function setBtnLoading(btn, loading) {
+    if (!btn) return;
+    btn.disabled = loading;
+    const loader = btn.querySelector('.auth-btn-loader');
+    if (loader) loader.style.display = loading ? 'inline-block' : 'none';
   }
   function clearMessage() {
     msgBox.style.display = 'none';
@@ -166,10 +200,10 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
   // ── Nav Update ──
   function updateNav() {
     const user = window.FolioAPI && window.FolioAPI.getCurrentUser();
-    if (user) {
+    if (user && localStorage.getItem('fc_token')) {
       navLoginBtn.style.display = 'none';
       navUserInfo.style.display = 'flex';
-      navUserName.textContent   = user.name.split(' ')[0];
+      navUserName.textContent   = String(user.name || 'User').split(' ')[0];
     } else {
       navLoginBtn.style.display = '';
       navUserInfo.style.display = 'none';
@@ -177,11 +211,10 @@ document.getElementById('getStartedBtn').addEventListener('click', () => {
   }
 
   // Google Login Button
-const googleBtn = document.getElementById('googleLoginBtn');
-googleBtn?.addEventListener('click', function() {
-  if (window.FolioAPI) {
-    window.FolioAPI.loginWithGoogle();
-  }
+document.querySelectorAll('.google-login-btn').forEach((btn) => {
+  btn.addEventListener('click', function() {
+    if (window.FolioAPI) window.FolioAPI.loginWithGoogle();
+  });
 });
 
   // ── Button Events ──
@@ -201,9 +234,9 @@ googleBtn?.addEventListener('click', function() {
   loginForm.addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn   = document.getElementById('loginSubmit');
-    const email = document.getElementById('loginEmail').value;
+    const email = document.getElementById('loginEmail').value.trim();
     const pass  = document.getElementById('loginPassword').value;
-    btn.disabled = true;
+    setBtnLoading(btn, true);
     clearMessage();
     try {
       await window.FolioAPI.login(email, pass);
@@ -215,7 +248,7 @@ googleBtn?.addEventListener('click', function() {
       }, 1000);
     } catch(err) {
       showMessage(err.message);
-      btn.disabled = false;
+      setBtnLoading(btn, false);
     }
   });
 
@@ -223,10 +256,10 @@ googleBtn?.addEventListener('click', function() {
   registerForm.addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn   = document.getElementById('registerSubmit');
-    const name  = document.getElementById('regName').value;
-    const email = document.getElementById('regEmail').value;
+    const name  = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
     const pass  = document.getElementById('regPassword').value;
-    btn.disabled = true;
+    setBtnLoading(btn, true);
     clearMessage();
     try {
       await window.FolioAPI.register(name, email, pass);
@@ -238,13 +271,28 @@ googleBtn?.addEventListener('click', function() {
       }, 1200);
     } catch(err) {
       showMessage(err.message);
-      btn.disabled = false;
+      setBtnLoading(btn, false);
     }
   });
 
   // ── Init ──
   updateNav();
   window.showAuthModal = showModal;
+
+  const params = new URLSearchParams(window.location.search);
+  const loginParam = params.get('login');
+  const errorParam = params.get('error');
+  if (loginParam === 'required' || loginParam === 'expired' || errorParam) {
+    showModal();
+    showMessage(
+      loginParam === 'expired'
+        ? 'Your session has expired. Please login again.'
+        : errorParam
+          ? 'Google login could not be completed. Please try again or use email login.'
+          : 'Please login to continue.',
+      'error');
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
 
   // ── Show/Hide Password ──
 const eyeOpen = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -285,7 +333,7 @@ document.getElementById('regPassword')?.addEventListener('input', function() {
   wrap.style.display = 'flex';
 
   let score = 0;
-  if (val.length >= 6)           score++;
+  if (val.length >= 8)           score++;
   if (val.length >= 10)          score++;
   if (/[A-Z]/.test(val))         score++;
   if (/[0-9]/.test(val))         score++;
@@ -319,14 +367,26 @@ document.getElementById('forgotBtn')?.addEventListener('click', function() {
   btn.textContent = 'Sending...';
   btn.disabled    = true;
 
-  fetch('https://folio-craft-two.vercel.app/api/auth/forgot-password', {
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    showMessage('Please enter a valid email address.', 'error');
+    btn.textContent = 'Forgot password?';
+    btn.disabled    = false;
+    return;
+  }
+  const apiBase = (window.FolioAPI && window.FolioAPI.API_URL) ||
+    'https://folio-craft-two.vercel.app/api';
+  fetch(apiBase + '/auth/forgot-password', {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify({ email })
   })
-  .then(r => r.json())
+  .then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Failed to send email.');
+    return data;
+  })
   .then(data => {
-    showMessage('Password reset link has been sent to your email.', 'success');
+    showMessage(data.message || 'If this email is registered, a reset link has been sent.', 'success');
     btn.textContent = 'Forgot password?';
     btn.disabled    = false;
   })
@@ -346,15 +406,30 @@ document.querySelectorAll('.faq-question').forEach(function(btn) {
     const isOpen = item.classList.contains('open');
     document.querySelectorAll('.faq-item').forEach(function(i) {
       i.classList.remove('open');
+      i.querySelector('.faq-question')?.setAttribute('aria-expanded', 'false');
     });
-    if (!isOpen) item.classList.add('open');
+    if (!isOpen) {
+      item.classList.add('open');
+      this.setAttribute('aria-expanded', 'true');
+    }
   });
 });
 
 /* ---- FOOTER ---- */
 document.getElementById('footerYear').textContent = new Date().getFullYear();
-document.getElementById('footerLoginBtn')?.addEventListener('click', function() {
+document.getElementById('footerLoginBtn')?.addEventListener('click', function(e) {
+  e.preventDefault();
   window.showAuthModal && window.showAuthModal();
+});
+document.getElementById('footerResetBtn')?.addEventListener('click', function(e) {
+  e.preventDefault();
+  window.showAuthModal && window.showAuthModal();
+  const msgBox = document.getElementById('authMessage');
+  if (msgBox) {
+    msgBox.textContent = 'Enter your email above, then click "Forgot password?" to get a reset link.';
+    msgBox.className = 'auth-message success show';
+    msgBox.style.display = 'block';
+  }
 });
 
 document.getElementById('footerDashboardBtn')?.addEventListener('click', function(e) {

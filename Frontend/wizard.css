@@ -1339,3 +1339,9 @@ input[type="file"]::file-selector-button:hover {
     height: 72px;
   }
 }
+/* Audit fixes: sticky header must not cover the wizard heading */
+.wizard-wrap, .wizard-step, h1, h2 { scroll-margin-top: 90px; }
+:focus-visible { outline: 2px solid #5b4de8; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
