@@ -3,6 +3,7 @@ const express   = require('express');
 const router    = express.Router();
 const mongoose  = require('mongoose');
 const Portfolio = require('../models/Portfolio');
+const Message = require('../models/Message');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);
@@ -120,17 +121,13 @@ router.get('/share-link', async (req, res) => {
   } catch (error) { handleErr(res, error, 'Failed to get share link.'); }
 });
 
-// GET /api/portfolio - most recently updated portfolio
+// GET /api/portfolio - most recently updated portfolio (null if none yet;
+// reading must never create an empty portfolio as a side effect)
 router.get('/', async (req, res) => {
   try {
-    let portfolio = await Portfolio.findOne({ user: req.user._id })
+    const portfolio = await Portfolio.findOne({ user: req.user._id })
       .select('-views').sort({ updatedAt: -1 });
-    if (!portfolio) {
-      portfolio = await Portfolio.create({
-        user: req.user._id, fullname: req.user.name, email: req.user.email,
-      });
-    }
-    res.json({ success: true, portfolio });
+    res.json({ success: true, portfolio: portfolio || null });
   } catch (error) { handleErr(res, error, 'Something went wrong loading the portfolio.'); }
 });
 
@@ -174,6 +171,7 @@ router.delete('/:id', async (req, res) => {
   try {
     const portfolio = await findOwned(req, res);
     if (!portfolio) return;
+    await Message.deleteMany({ portfolio: portfolio._id });
     await Portfolio.findByIdAndDelete(portfolio._id);
     res.json({ success: true, message: 'Portfolio deleted.' });
   } catch (error) { handleErr(res, error, 'Something went wrong deleting the portfolio.'); }

@@ -172,7 +172,31 @@ if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
 | POST | `/api/portfolio/:id/unpublish` | Unpublish + purana link band | ✅ |
 | GET | `/api/public/p/:shareId` | Public view | ❌ |
 | GET | `/api/analytics/overview` | Stats | ✅ |
+| POST | `/api/public/contact/:shareId` | Visitor contact message `{name,email,message,website}` (honeypot) | ❌ |
+| GET | `/api/messages` | Contact inbox (newest 100) + `unreadCount` | ✅ |
+| PATCH | `/api/messages/:id/read` | Mark message read | ✅ |
+| PATCH | `/api/messages/read-all` | Mark all messages read | ✅ |
+| DELETE | `/api/messages/:id` | Delete message | ✅ |
 | GET | `/api/health` | Health check | ❌ |
+
+## Phase 1 notes
+
+- **Contact inbox:** visitors POST to `/api/public/contact/:shareId` (published
+  portfolios only, 10/hour/IP rate limit, hidden `website` honeypot field).
+  Messages are saved in the `messages` collection and the owner also gets a
+  fail-soft email notification (reply-to = sender) when `EMAIL_*` env vars are
+  configured. Owners read/manage them via `/api/messages`.
+- **Analytics dedupe:** public views from bots/link-preview fetchers
+  (WhatsApp, Telegram, Discord, crawlers, headless, curl, …), from the
+  portfolio owner (valid Bearer token), and repeat views from the same
+  visitor within 30 minutes are not counted. Repeat detection uses a salted
+  sha256 hash of IP + user-agent + portfolio id (`visitorHash` on the view);
+  raw IPs are never stored and the hash is never exposed publicly.
+- **No auto-created portfolio:** registration (email + Google) and
+  `GET /api/portfolio` no longer create an empty "My Portfolio".
+  `GET /api/portfolio` returns `{success:true, portfolio:null}` until the
+  user creates one (`POST /api/portfolio/create` or first wizard save via
+  `PUT /api/portfolio`).
 
 ---
 

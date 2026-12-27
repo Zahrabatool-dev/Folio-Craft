@@ -5,6 +5,7 @@ const express   = require('express');
 const router    = express.Router();
 const User      = require('../models/User');
 const Portfolio = require('../models/Portfolio');
+const Message   = require('../models/Message');
 const crypto    = require('crypto');
 const { protect, generateToken } = require('../middleware/auth');
 const { sendPasswordResetEmail } = require('../config/email');
@@ -37,12 +38,8 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'This email is already registered. Please login.' });
     }
     const user = await User.create({ name: name.trim(), email: cleanEmail, password });
-    try {
-      await Portfolio.create({ user: user._id, fullname: name.trim(), email: cleanEmail });
-    } catch (e) {
-      await User.findByIdAndDelete(user._id).catch(() => {});
-      throw e;
-    }
+    // No auto-created empty portfolio: the user creates their first one
+    // explicitly (wizard / POST /api/portfolio/create).
     const token = generateToken(user);
     res.status(201).json({
       success: true,
@@ -135,6 +132,7 @@ router.delete('/delete-account', protect, async (req, res) => {
     if (!ok) {
       return res.status(400).json({ error: 'Please confirm with your password or confirm: "DELETE".' });
     }
+    await Message.deleteMany({ owner: req.user._id });
     await Portfolio.deleteMany({ user: req.user._id });
     await User.findByIdAndDelete(req.user._id);
     res.json({ success: true, message: 'Account deleted successfully.' });
@@ -210,7 +208,7 @@ router.get('/google/callback', async (req, res) => {
         googleId: googleUser.id,
         isVerified: true,
       });
-      await Portfolio.create({ user: user._id, fullname: user.name, email });
+      // No auto-created empty portfolio (same as email registration).
     } else {
       // Legacy Google accounts were created with a predictable password
       // ('google_' + id). If that still matches, rotate it to random.

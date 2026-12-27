@@ -11,6 +11,7 @@ const authRoutes      = require('./routes/auth');
 const portfolioRoutes = require('./routes/portfolio');
 const publicRoutes    = require('./routes/public');
 const analyticsRoutes = require('./routes/analytics');
+const messagesRoutes  = require('./routes/messages');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -93,6 +94,7 @@ app.use('/api/auth',      authRoutes);
 app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/public',    publicRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/messages',  messagesRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route ${req.method} ${req.path} not found.` });

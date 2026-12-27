@@ -225,4 +225,49 @@ async function sendPasswordResetEmail(toEmail, resetToken, userName) {
   });
 }
 
-module.exports = { sendPasswordResetEmail };
+// ── Contact Notification Email ──
+// Sent to the portfolio owner when a visitor submits the contact form.
+// Fail-soft by design: returns false (never throws) when email is not
+// configured or sending fails, so the contact endpoint can always succeed
+// once the message is saved. All visitor-supplied values are HTML-escaped,
+// and the subject is fixed text plus a newline-stripped name so a sender
+// cannot inject extra mail headers.
+async function sendContactNotificationEmail(toEmail, ownerName, senderName, senderEmail, message, portfolioName) {
+  if (!process.env.EMAIL_HOST || !process.env.EMAIL_USER ||
+      !process.env.EMAIL_PASS || !process.env.EMAIL_FROM || !toEmail) {
+    return false; // email not configured — skip gracefully
+  }
+  const cleanName = String(senderName || 'Someone').replace(/[\r\n]+/g, ' ').trim().slice(0, 100);
+  const cleanPortfolio = String(portfolioName || 'your portfolio').replace(/[\r\n]+/g, ' ').trim().slice(0, 100);
+  try {
+    await transporter.sendMail({
+      from:    process.env.EMAIL_FROM,
+      to:      toEmail,
+      replyTo: senderEmail,
+      subject: `New message from ${cleanName} via FolioCraft`,
+      text: `Hi ${ownerName || 'there'},\n\n${cleanName} (${senderEmail}) sent you a message through ${cleanPortfolio}:\n\n${message}\n\nReply directly to this email to answer ${cleanName}.`,
+      html: `
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1d2e;">
+  <p style="font-size:20px;font-weight:700;letter-spacing:-0.03em;margin:0 0 20px;">FolioCraft</p>
+  <p style="font-size:16px;font-weight:600;margin:0 0 12px;">Hi ${escHtml(ownerName || 'there')},</p>
+  <p style="font-size:15px;color:#4a5568;line-height:1.7;margin:0 0 20px;">
+    <strong>${escHtml(cleanName)}</strong> (${escHtml(senderEmail)}) sent you a message
+    through <strong>${escHtml(cleanPortfolio)}</strong>:
+  </p>
+  <div style="background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 20px;margin:0 0 20px;">
+    <p style="font-size:15px;color:#1a1d2e;line-height:1.7;margin:0;white-space:pre-wrap;">${escHtml(message)}</p>
+  </div>
+  <p style="font-size:13px;color:#718096;line-height:1.6;margin:0;">
+    Reply directly to this email to answer ${escHtml(cleanName)}.
+    The message is also saved in your FolioCraft inbox.
+  </p>
+</div>`,
+    });
+    return true;
+  } catch (err) {
+    console.error('Contact notification email failed:', err.message);
+    return false;
+  }
+}
+
+module.exports = { sendPasswordResetEmail, sendContactNotificationEmail };

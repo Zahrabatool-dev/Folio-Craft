@@ -38,7 +38,11 @@ const viewSchema = new mongoose.Schema({
   date:      { type: Date, default: Date.now },
   country:   { type: String },
   device:    { type: String },      // mobile, desktop, tablet
-  referrer:  { type: String }
+  referrer:  { type: String },
+  // sha256(ip | user-agent | portfolioId | salt) — used only to dedupe
+  // repeat views within 30 minutes. The raw IP is never stored, and this
+  // hash is never exposed publicly (views are stripped in toPublicObject).
+  visitorHash: { type: String }
 }, { _id: false });
 
 // ── Main Portfolio Schema ──
@@ -118,16 +122,28 @@ const portfolioSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // ── View Count Update ──
-portfolioSchema.methods.recordView = async function(viewData = {}) {
-  // Atomic update: avoids loading/saving the whole document (base64 images
-  // included) and losing counts when views arrive at the same time.
-  await this.constructor.updateOne(
-    { _id: this._id },
-    {
-      $inc: { totalViews: 1 },
-      $push: { views: { $each: [viewData], $slice: -1000 } },
-    }
-  );
+// Atomic update: avoids loading/saving the whole document (base64 images
+// included) and losing counts when views arrive at the same time.
+// When dedupeCutoff + viewData.visitorHash are given, the update only
+// applies if no view from the same visitorHash exists at/after the cutoff,
+// so repeat views inside the window never increment totalViews — and two
+// simultaneous requests from the same visitor cannot both slip through.
+// Returns the update result; matchedCount 0 means "deduped, not counted".
+portfolioSchema.statics.recordViewAtomic = function(portfolioId, viewData = {}, dedupeCutoff = null) {
+  const filter = { _id: portfolioId };
+  if (dedupeCutoff && viewData.visitorHash) {
+    filter.views = {
+      $not: { $elemMatch: { visitorHash: viewData.visitorHash, date: { $gte: dedupeCutoff } } },
+    };
+  }
+  return this.updateOne(filter, {
+    $inc: { totalViews: 1 },
+    $push: { views: { $each: [viewData], $slice: -1000 } },
+  });
+};
+
+portfolioSchema.methods.recordView = async function(viewData = {}, dedupeCutoff = null) {
+  return this.constructor.recordViewAtomic(this._id, viewData, dedupeCutoff);
 };
 
 // Safe Portfolio Data  //
