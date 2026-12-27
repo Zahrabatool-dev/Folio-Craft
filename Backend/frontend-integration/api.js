@@ -1,8 +1,10 @@
+// LEGACY reference copy - the live frontend uses Frontend/api.js.
+// Kept only as integration documentation; do not deploy this file.
 
 'use strict';
 
 // ── Backend URL - Apna Vercel URL yahan dalein ──
-const API_URL = 'https://your-backend.vercel.app/api';
+const API_URL = 'https://folio-craft-two.vercel.app/api';
 // Development mein: const API_URL = 'http://localhost:5000/api';
 
 // ── Token Helper ──
@@ -125,7 +127,9 @@ async function savePortfolio(portfolioData) {
 
 // Portfolio publish karo
 async function publishPortfolio() {
-  const data = await apiFetch('/portfolio/publish', { method: 'POST' });
+  const currentId = localStorage.getItem('currentPortfolioId');
+  if (!currentId) throw new Error('No portfolio selected.');
+  const data = await apiFetch('/portfolio/' + currentId + '/publish', { method: 'POST' });
   return data;
 }
 

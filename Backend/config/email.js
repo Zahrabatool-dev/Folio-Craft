@@ -1,24 +1,33 @@
 const nodemailer = require('nodemailer');
 
+const emailPort = Number(process.env.EMAIL_PORT || 587);
 const transporter = nodemailer.createTransport({
   host:   process.env.EMAIL_HOST,
-  port:   process.env.EMAIL_PORT,
-  secure: false,
+  port:   emailPort,
+  secure: emailPort === 465, // 465 = implicit TLS, 587 = STARTTLS
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 20000,
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
 });
 
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 // ── Password Reset Email ──
 async function sendPasswordResetEmail(toEmail, resetToken, userName) {
-  const resetUrl = `https://folio-craft-6frg.vercel.app/reset-password.html?token=${resetToken}`;
+  const frontendUrl = (process.env.FRONTEND_URL || 'https://folio-craft-6frg.vercel.app').replace(/\/$/, '');
+  const resetUrl = `${frontendUrl}/reset-password.html?token=${resetToken}`;
   const year     = new Date().getFullYear();
 
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM,
     to:      toEmail,
     subject: 'Reset your FolioCraft password',
+    text: `Hi ${userName},\n\nReset your FolioCraft password using this link (valid for 1 hour):\n${resetUrl}\n\nIf you did not request this, ignore this email.`, 
     html: `
 <!DOCTYPE html>
 <html lang="en">
@@ -75,7 +84,7 @@ async function sendPasswordResetEmail(toEmail, resetToken, userName) {
                   <td style="padding:44px 48px 40px;">
 
                     <!-- Greeting -->
-                    <p style="margin:0 0 14px;font-size:16px;font-weight:600;color:#0f1120;">Hi ${userName},</p>
+                    <p style="margin:0 0 14px;font-size:16px;font-weight:600;color:#0f1120;">Hi ${escHtml(userName)},</p>
 
                     <!-- Paragraph -->
                     <p style="margin:0;font-size:15px;color:#4a5568;line-height:1.75;">

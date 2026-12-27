@@ -47,7 +47,14 @@ const userSchema = new mongoose.Schema({
   googleId: {
     type: String,
     sparse: true,
+    unique: true,
     default: null
+  },
+
+  // Bumped on password change/reset so old JWTs stop working
+  tokenVersion: {
+    type: Number,
+    default: 0
   },
 
   avatar: {

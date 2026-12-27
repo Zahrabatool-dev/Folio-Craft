@@ -55,18 +55,18 @@ const portfolioSchema = new mongoose.Schema({
   shareId: {
     type: String,
     unique: true,
-    default: () => crypto.randomBytes(5).toString('hex')    
+    default: () => crypto.randomBytes(9).toString('hex')    
   },
 
   // ── Personal Info (Step 1) ──
-  fullname:       { type: String, trim: true },
-  title:          { type: String },
-  bio:            { type: String },
+  fullname:       { type: String, trim: true, maxlength: 100 },
+  title:          { type: String, maxlength: 150 },
+  bio:            { type: String, maxlength: 2000 },
   profile_base64: { type: String },     
   location:       { type: String },
   email:          { type: String },
   phone:          { type: String },
-  description:    { type: String },
+  description:    { type: String, maxlength: 5000 },
   skills_summary: { type: String },
 
   // ── Skills & Projects (Step 2) ──
@@ -119,14 +119,15 @@ const portfolioSchema = new mongoose.Schema({
 
 // ── View Count Update ──
 portfolioSchema.methods.recordView = async function(viewData = {}) {
-  this.views.push(viewData);
-  this.totalViews += 1;
-
-  if (this.views.length > 1000) {
-    this.views = this.views.slice(-1000);
-  }
-
-  await this.save();
+  // Atomic update: avoids loading/saving the whole document (base64 images
+  // included) and losing counts when views arrive at the same time.
+  await this.constructor.updateOne(
+    { _id: this._id },
+    {
+      $inc: { totalViews: 1 },
+      $push: { views: { $each: [viewData], $slice: -1000 } },
+    }
+  );
 };
 
 // Safe Portfolio Data  //
@@ -135,6 +136,10 @@ portfolioSchema.methods.toPublicObject = function() {
   // Analytics data share link pe na dikhao
   delete obj.views;
   delete obj.user;
+  delete obj.totalViews;
+  delete obj.customDomain;
+  delete obj.isPublished;
+  delete obj.__v;
   return obj;
 };
 

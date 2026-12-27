@@ -1,28 +1,25 @@
 const mongoose = require('mongoose');
 const logger   = require('./logger');
 
+// Serverless-safe: cache the connection promise across warm invocations
+// so cold starts don't open a new pool every request.
+let cached = global.__foliocraftMongoose;
+if (!cached) cached = global.__foliocraftMongoose = { conn: null, promise: null };
+
 const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI, {
-      serverSelectionTimeoutMS: 30000,
+  if (cached.conn && mongoose.connection.readyState === 1) return cached.conn;
+  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is not set');
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,
+      maxPoolSize: 10,
       family: 4,
-    });
-
-    logger.db(`Connected → ${conn.connection.host}`);
-
-    mongoose.connection.on('disconnected', () => {
-      logger.warn('MongoDB disconnected. Reconnecting...');
-    });
-
-    mongoose.connection.on('error', (err) => {
-      logger.error('MongoDB error', err.message);
-    });
-
-  } catch (error) {
-    logger.error('MongoDB connection failed', error.message);
-    process.exit(1);
+    }).then((m) => { logger.db(`Connected \u2192 ${m.connection.host}`); return m; })
+      .catch((err) => { cached.promise = null; throw err; });
   }
+  cached.conn = await cached.promise;
+  return cached.conn;
 };
 
 module.exports = connectDB;

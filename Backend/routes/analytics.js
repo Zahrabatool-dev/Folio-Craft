@@ -10,7 +10,8 @@ router.use(protect);
 
 router.get('/overview', async (req, res) => {
   try {
-    const portfolio = await Portfolio.findOne({ user: req.user._id });
+    const portfolios = await Portfolio.find({ user: req.user._id });
+    const portfolio = portfolios[0];
 
     if (!portfolio) {
       return res.json({
@@ -30,7 +31,7 @@ router.get('/overview', async (req, res) => {
     const last7    = new Date(now - 7  * 24 * 60 * 60 * 1000);
     const last30   = new Date(now - 30 * 24 * 60 * 60 * 1000);
 
-    const views = portfolio.views || [];
+    const views = portfolios.flatMap((p) => p.views || []);
 
     // Last 7 days views
     const last7Days = views.filter(v => new Date(v.date) > last7).length;
@@ -81,16 +82,18 @@ router.get('/overview', async (req, res) => {
     res.json({
       success: true,
       stats: {
-        totalViews:      portfolio.totalViews || 0,
+        totalViews:      portfolios.reduce((sum, p) => sum + (p.totalViews || 0), 0),
         last7Days,
         last30Days,
         deviceBreakdown,
         topReferrers,
         dailyViews,
-        isPublished:     portfolio.isPublished,
-        shareUrl:        portfolio.isPublished
-          ? `${process.env.APP_BASE_URL}/p/${portfolio.shareId}`
-          : null
+        isPublished:     portfolios.some((p) => p.isPublished),
+        shareUrl:        (() => {
+          const pub = portfolios.find((p) => p.isPublished);
+          const base = (process.env.FRONTEND_URL || 'https://folio-craft-6frg.vercel.app').replace(/\/$/, '');
+          return pub ? `${base}/p/${pub.shareId}` : null;
+        })()
       }
     });
 
@@ -104,7 +107,7 @@ logger.error('Analytics fetch failed', error.message);
 // DELETE /api/analytics/reset - Analytics reset karo
 router.delete('/reset', async (req, res) => {
   try {
-    await Portfolio.findOneAndUpdate(
+    await Portfolio.updateMany(
       { user: req.user._id },
       { views: [], totalViews: 0 }
     );

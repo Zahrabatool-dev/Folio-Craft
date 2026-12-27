@@ -17,7 +17,7 @@ router.get('/p/:shareId', async (req, res) => {
 
     if (!portfolio) {
       return res.status(404).json({
-        error: 'Portfolio not found or published.'
+        error: 'Portfolio not found or not published.'
       });
     }
 
@@ -70,11 +70,12 @@ async function recordView(portfolioId, req) {
     if (/mobile/i.test(ua))  device = 'mobile';
     if (/tablet/i.test(ua))  device = 'tablet';
 
-    await portfolio.recordView({
-      date:     new Date(),
-      device,
-      referrer: req.headers.referer || req.headers.referrer || 'direct'
-    });
+    let referrer = 'direct';
+    try {
+      const ref = req.headers.referer || req.headers.referrer;
+      if (ref) referrer = new URL(ref).hostname || 'direct';
+    } catch { referrer = 'direct'; }
+    await portfolio.recordView({ date: new Date(), device, referrer });
 
   } catch (err) {
     // View record fail ho to koi baat nahi

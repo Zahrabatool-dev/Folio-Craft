@@ -3,8 +3,9 @@ const express   = require('express');
 const cors      = require('cors');
 const helmet    = require('helmet');
 const rateLimit = require('express-rate-limit');
+const mongoose  = require('mongoose');
 const connectDB = require('./config/database');
-const logger = require('./config/logger');
+const logger    = require('./config/logger');
 
 const authRoutes      = require('./routes/auth');
 const portfolioRoutes = require('./routes/portfolio');
@@ -12,46 +13,56 @@ const publicRoutes    = require('./routes/public');
 const analyticsRoutes = require('./routes/analytics');
 
 const app = express();
-
 app.set('trust proxy', 1);
 
-connectDB();
+// Warn early (names only, never values) if required config is missing.
+['MONGODB_URI', 'JWT_SECRET'].forEach((name) => {
+  if (!process.env[name]) logger.warn(`${name} is not set - API calls that need it will fail.`);
+});
 
 app.use(helmet());
 
+// Exact origins only. A wildcard *.vercel.app rule would let ANY Vercel
+// deployment make credentialed calls to this API.
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  'https://folio-craft-6frg.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:5500',
+  'http://127.0.0.1:5500',
+].filter(Boolean);
+
 app.use(cors({
-  origin: [
-    'https://folio-craft-6frg.vercel.app',
-    'https://folio-craft-two.vercel.app',
-    'http://localhost:3000',
-    'http://localhost:5500',
-    'http://127.0.0.1:5500',
-    /\.vercel\.app$/,
-  ],
+  origin(origin, cb) {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    return cb(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-  preflightContinue: false,
-  optionsSuccessStatus: 204
+  optionsSuccessStatus: 204,
 }));
 
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 300,
   validate: { xForwardedForHeader: false },
-  message: { error: 'Too many requests. Please try again later.' }
+  message: { error: 'Too many requests. Please try again later.' },
 });
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 20,
+  skipSuccessfulRequests: true,
   validate: { xForwardedForHeader: false },
-  message: { error: 'Too many login attempts. Please try again in 15 minutes.' }
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' },
 });
 
 app.use('/api/', generalLimiter);
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
+['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password',
+ '/api/auth/reset-password', '/api/auth/change-password'].forEach((path) => {
+  app.use(path, authLimiter);
+});
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -60,9 +71,22 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     message: 'FolioCraft Backend is running!',
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'not-connected',
     timestamp: new Date().toISOString(),
-    env: process.env.NODE_ENV
   });
+});
+
+// Make sure the DB connection is ready before handling API requests
+// (important on serverless cold starts).
+app.use('/api', async (req, res, next) => {
+  if (req.method === 'GET' && req.path === '/auth/google') return next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    logger.error('Database unavailable', err.message);
+    res.status(503).json({ error: 'Database unavailable. Please try again shortly.' });
+  }
 });
 
 app.use('/api/auth',      authRoutes);
@@ -75,20 +99,36 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (err && err.message === 'Not allowed by CORS') {
+    return res.status(403).json({ error: 'Origin not allowed.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Payload too large. Please use smaller images.' });
+  }
+  if (err && err.name === 'ValidationError') {
+    const first = Object.values(err.errors || {})[0];
+    return res.status(400).json({ error: first ? first.message : 'Invalid data.' });
+  }
+  if (err && err.name === 'CastError') {
+    return res.status(400).json({ error: 'Invalid id.' });
+  }
   logger.error('Server Error', err.message);
   res.status(err.status || 500).json({
-    error: process.env.NODE_ENV === 'production'
-      ? 'Something went wrong.'
-      : err.message
+    error: process.env.NODE_ENV === 'production' ? 'Something went wrong.' : err.message,
   });
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  logger.banner();
-  logger.success(`Server running on port ${PORT}`);
-  logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
-  logger.info(`Health check: /api/health`);
-});
+// Only listen when run directly (local dev). On Vercel the exported app
+// is invoked as a serverless function.
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
+  connectDB().catch((err) => logger.error('MongoDB connection failed', err.message));
+  app.listen(PORT, () => {
+    logger.banner();
+    logger.success(`Server running on port ${PORT}`);
+    logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    logger.info('Health check: /api/health');
+  });
+}
 
 module.exports = app;

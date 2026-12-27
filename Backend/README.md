@@ -81,9 +81,8 @@ foliocraft-backend/
    ```
    MONGODB_URI    = mongodb+srv://...your connection string...
    JWT_SECRET     = a-very-long-random-secret-string-at-least-32-chars
-   JWT_EXPIRES_IN = 30d
+   JWT_EXPIRES_IN = 7d
    FRONTEND_URL   = https://your-frontend-url.vercel.app
-   APP_BASE_URL   = https://your-backend.vercel.app
    NODE_ENV       = production
    ```
 
@@ -168,8 +167,9 @@ if (window.FolioAPI && window.FolioAPI.isLoggedIn()) {
 | PUT | `/api/auth/change-password` | Password change | ✅ |
 | GET | `/api/portfolio` | Portfolio load | ✅ |
 | PUT | `/api/portfolio` | Portfolio save | ✅ |
-| POST | `/api/portfolio/publish` | Publish karo | ✅ |
-| GET | `/api/portfolio/share-link` | Share link | ✅ |
+| POST | `/api/portfolio/:id/publish` | Publish karo | ✅ |
+| GET | `/api/portfolio/:id/share-link` | Share link | ✅ |
+| POST | `/api/portfolio/:id/unpublish` | Unpublish + purana link band | ✅ |
 | GET | `/api/public/p/:shareId` | Public view | ❌ |
 | GET | `/api/analytics/overview` | Stats | ✅ |
 | GET | `/api/health` | Health check | ❌ |
